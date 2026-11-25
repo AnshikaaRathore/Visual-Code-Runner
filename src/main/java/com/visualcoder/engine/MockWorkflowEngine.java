@@ -23,11 +23,12 @@ import java.util.Set;
 import java.util.function.Consumer;
 
 /**
- * Mock execution engine designed exclusively for Frontend testing and UI demonstration.
- * Simulates workflow execution and creates immutable time-travel snapshots.
+ * Demo engine that simulates workflow execution without any network traffic and records
+ * immutable time-travel snapshots. Selected with the Mock toggle in the toolbar.
  *
- * NOTE: All responses and execution metrics are clearly labeled as [MOCK EXECUTION].
- * The backend developer will implement the real WorkflowEngine using Java HttpClient.
+ * <p>All responses and messages are labelled [MOCK EXECUTION]. It validates the workflow
+ * with {@link WorkflowValidator} first, so an invalid workflow never runs. For real HTTP
+ * calls see {@link RealWorkflowEngine}.
  */
 public class MockWorkflowEngine implements WorkflowEngine {
 
@@ -125,7 +126,6 @@ public class MockWorkflowEngine implements WorkflowEngine {
 
             if (!snapshot.isSuccess()) {
                 overallSuccess = false;
-                // Halt on failure
                 break;
             }
 
@@ -323,7 +323,6 @@ public class MockWorkflowEngine implements WorkflowEngine {
 
     private Object extractValueByPath(JsonNode root, String path) {
         if (root == null || path == null || path.isEmpty()) return null;
-        // Clean leading slash or dot
         String cleanPath = path.replaceAll("^[$]", "").replaceAll("^[/.]", "");
         String[] parts = cleanPath.split("[/.]");
         JsonNode current = root;
@@ -385,7 +384,6 @@ public class MockWorkflowEngine implements WorkflowEngine {
         }
 
         Queue<String> queue = new LinkedList<>();
-        // Add all nodes with 0 in-degree
         for (WorkflowNode n : nodes) {
             if (inDegree.get(n.getId()) == 0) {
                 queue.add(n.getId());

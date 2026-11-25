@@ -52,9 +52,9 @@ public class MainWindow extends BorderPane {
     private final TimelinePanel timelinePanel;
     private final OutputPanel outputPanel;
 
-    /** Real backend engine: performs actual HTTP requests. Default for Run Workflow. */
+    /** Real engine: performs actual HTTP requests. Default for Run Workflow. */
     private final WorkflowEngine realEngine;
-    /** Frontend mock engine, kept available as an optional demo mode. */
+    /** Mock engine, kept available as an optional demo mode. */
     private final WorkflowEngine mockEngine;
     /** Bundled local test API used by the demo workflow. */
     private final LocalApiServer localApiServer;
@@ -69,33 +69,27 @@ public class MainWindow extends BorderPane {
 
         getStyleClass().add("main-window");
 
-        // 1. Top Toolbar
         toolbar = new Toolbar();
         setTop(toolbar);
 
-        // 2. Central Workflow Canvas
         nodeCanvas = new NodeCanvas();
         timelinePanel = new TimelinePanel();
         outputPanel = new OutputPanel();
 
-        // 3. Left Palette
         blockPalette = new BlockPalette();
 
-        // 4. Right Inspector
         inspectorPanel = new InspectorPanel();
 
-        // Horizontal Split: Palette | Canvas | Inspector
         SplitPane centerSplit = new SplitPane();
         centerSplit.setOrientation(Orientation.HORIZONTAL);
         centerSplit.getItems().addAll(createCanvasWithZoomOverlay(), inspectorPanel);
         centerSplit.setDividerPositions(0.76);
         SplitPane.setResizableWithParent(inspectorPanel, false);
 
-        // 5. Bottom panel: one tab bar (Timeline, Console, Response, Request, Variables, Errors)
+        // Bottom panel: one tab bar (Timeline, Console, Response, Request, Variables, Errors)
         outputPanel.addTimelineTab(timelinePanel);
         inspectorPanel.setWorkflowSupplier(nodeCanvas::getWorkflow);
 
-        // Vertical Split: Center Editor | Bottom Panels
         SplitPane verticalSplit = new SplitPane();
         verticalSplit.setOrientation(Orientation.VERTICAL);
         verticalSplit.getItems().addAll(centerSplit, outputPanel);
@@ -118,10 +112,8 @@ public class MainWindow extends BorderPane {
 
         setupEventBindings();
 
-        // Load standard 5-step sample workflow by default
         loadSampleWorkflow();
 
-        // Stop the local test API cleanly when the window closes.
         primaryStage.setOnCloseRequest(e -> shutdown());
     }
 
@@ -134,21 +126,17 @@ public class MainWindow extends BorderPane {
     }
 
     private void setupEventBindings() {
-        // Toolbar actions
         blockPalette.getBtnNew().setOnAction(e -> newWorkflow());
         blockPalette.getBtnSample().setOnAction(e -> loadSampleWorkflow());
         blockPalette.getBtnSave().setOnAction(e -> saveWorkflowToFile());
         blockPalette.getBtnLoad().setOnAction(e -> loadWorkflowFromFile());
         blockPalette.getBtnClear().setOnAction(e -> clearWorkflow());
 
-        // Run / Stop Execution
         toolbar.getBtnRun().setOnAction(e -> runWorkflow());
         toolbar.getBtnStop().setOnAction(e -> stopWorkflow());
 
-        // Local Test API lifecycle
         toolbar.getBtnLocalApi().setOnAction(e -> toggleLocalApi());
 
-        // Engine mode changes
         toolbar.engineModeProperty().addListener((obs, oldMode, newMode) -> {
             if (Toolbar.ENGINE_MOCK.equals(newMode)) {
                 outputPanel.log("Engine switched to MOCK ENGINE. Results are simulated, not real HTTP calls.");
@@ -157,7 +145,6 @@ public class MainWindow extends BorderPane {
             }
         });
 
-        // Palette click spawn
         blockPalette.setOnBlockClicked(type -> {
             double spawnX = 200 + Math.random() * 200;
             double spawnY = 150 + Math.random() * 150;
@@ -167,10 +154,8 @@ public class MainWindow extends BorderPane {
         // Block count changes refresh the "Workflow" summary
         nodeCanvas.nodeCountProperty().addListener((obs, oldVal, newVal) -> inspectorPanel.refresh());
 
-        // Canvas selection -> Inspector
         nodeCanvas.setOnNodeSelected(node -> inspectorPanel.inspectNode(node));
 
-        // Inspector updates -> Canvas
         inspectorPanel.setOnNodeModified(node -> {
             if (node != null) {
                 nodeCanvas.refreshNodeView(node.getId());
@@ -181,7 +166,6 @@ public class MainWindow extends BorderPane {
             }
         });
 
-        // Timeline selection -> Time-Travel Debugger
         timelinePanel.setOnSnapshotSelected((snapshot, byUser) -> {
             if (snapshot != null) {
                 outputPanel.displaySnapshot(snapshot);

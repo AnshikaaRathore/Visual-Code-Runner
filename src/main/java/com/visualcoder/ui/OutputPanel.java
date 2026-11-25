@@ -63,32 +63,27 @@ public class OutputPanel extends VBox {
         tabPane.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
         VBox.setVgrow(tabPane, Priority.ALWAYS);
 
-        // 1. Console Tab
         txtConsole = new TextArea();
         txtConsole.setEditable(false);
         txtConsole.getStyleClass().add("console-output");
         txtConsole.setText("System ready. Build your workflow or run the sample demo.\n");
         Tab tabConsole = new Tab("Console", txtConsole);
 
-        // 2. Response Tab
         txtResponse = new TextArea();
         txtResponse.setEditable(false);
         txtResponse.getStyleClass().add("code-viewer");
         txtResponse.setPromptText("No response body recorded for current step.");
         Tab tabResponse = new Tab("Response", txtResponse);
 
-        // 3. Request Tab
         txtRequest = new TextArea();
         txtRequest.setEditable(false);
         txtRequest.getStyleClass().add("code-viewer");
         txtRequest.setPromptText("No request info for current step.");
         Tab tabRequest = new Tab("Request", txtRequest);
 
-        // 4. Variables Tab
         tableVariables = createVariablesTable();
         Tab tabVariables = new Tab("Variables", tableVariables);
 
-        // 5. Errors Tab
         txtErrors = new TextArea();
         txtErrors.setEditable(false);
         txtErrors.getStyleClass().add("code-viewer");
@@ -188,7 +183,6 @@ public class OutputPanel extends VBox {
         if (snapshot == null) return;
 
 
-        // Status
         if (snapshot.getHttpStatus() != null) {
             lblHttpStatus.setText("HTTP " + snapshot.getHttpStatus() + " (" + snapshot.getStatus() + ")");
             setStatusState(snapshot.isSuccess());
@@ -197,7 +191,6 @@ public class OutputPanel extends VBox {
             setStatusState(snapshot.isSuccess());
         }
 
-        // Response Body
         String rawResponse = snapshot.getResponseBody();
         if (rawResponse != null && !rawResponse.trim().isEmpty()) {
             try {
@@ -210,11 +203,9 @@ public class OutputPanel extends VBox {
             txtResponse.setText("(No response body for this step)");
         }
 
-        // Request Details
         txtRequest.setText(snapshot.getRequestInfo() != null && !snapshot.getRequestInfo().isEmpty() ?
                 snapshot.getRequestInfo() : "(No request details)");
 
-        // Variables Table
         ObservableList<VariableRow> rows = FXCollections.observableArrayList();
         Map<String, Object> vars = snapshot.getVariables();
         if (vars != null) {
@@ -226,7 +217,6 @@ public class OutputPanel extends VBox {
         }
         tableVariables.setItems(rows);
 
-        // Errors Tab
         if (snapshot.getError() != null && !snapshot.getError().isEmpty()) {
             txtErrors.setText(String.format("Error at step %d (%s):\n\n%s\n\nDetails: %s",
                     snapshot.getStepNumber(), snapshot.getBlockType(), snapshot.getError(), snapshot.getMessage()));

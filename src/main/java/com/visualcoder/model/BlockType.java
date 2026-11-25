@@ -2,7 +2,6 @@ package com.visualcoder.model;
 
 /**
  * Enumeration of available workflow block types.
- * Shared contract between Frontend and Backend.
  */
 public enum BlockType {
     REQUEST("Send Request", "Send a request to a web address"),

@@ -12,7 +12,6 @@ import java.util.regex.Pattern;
 
 /**
  * Execution context carrying state and extracted runtime variables across workflow steps.
- * Shared contract between Frontend and Backend.
  */
 public class ExecutionContext {
     private final Map<String, Object> variables;
@@ -20,7 +19,7 @@ public class ExecutionContext {
 
     /*
      * Transient per-run execution state (added for the real backend engine).
-     * These fields hold the result of the most recent HTTP Request block so that the
+     * These fields hold the result of the most recent Send Request block so that the
      * ASSERT_STATUS and EXTRACT_JSON blocks can operate on it. They are NOT serialized:
      * historical state lives in the immutable ExecutionSnapshot list, not here.
      * A fresh ExecutionContext is created for every run, so nothing leaks between runs.
@@ -111,7 +110,7 @@ public class ExecutionContext {
         return lastHttpStatus != null;
     }
 
-    /** Records the outcome of an HTTP Request block so later blocks can inspect it. */
+    /** Records the outcome of a Send Request block so later blocks can inspect it. */
     public void recordHttpExchange(String method, String url, Integer httpStatus,
                                    String responseBody, String requestInfo) {
         this.lastRequestMethod = method;

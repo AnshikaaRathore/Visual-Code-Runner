@@ -12,7 +12,6 @@ import java.util.stream.Collectors;
 
 /**
  * Represents the complete workflow graph consisting of nodes and directed connections.
- * Shared contract between Frontend and Backend.
  */
 public class Workflow {
     private List<WorkflowNode> nodes;

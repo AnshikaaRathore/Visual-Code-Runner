@@ -27,7 +27,6 @@ public class Main extends Application {
         mainWindow = new MainWindow(primaryStage);
         Scene scene = new Scene(mainWindow, DEFAULT_WIDTH, DEFAULT_HEIGHT);
 
-        // Load CSS styling
         URL cssResource = getClass().getResource("/styles/application.css");
         if (cssResource != null) {
             scene.getStylesheets().add(cssResource.toExternalForm());

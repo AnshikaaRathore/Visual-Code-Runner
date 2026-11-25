@@ -7,7 +7,6 @@ import java.util.Objects;
 
 /**
  * Represents a directed connection between two workflow nodes.
- * Shared contract between Frontend and Backend.
  */
 public class Connection {
     private String sourceId;

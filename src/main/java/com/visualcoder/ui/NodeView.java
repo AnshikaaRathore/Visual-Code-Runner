@@ -67,7 +67,6 @@ public class NodeView extends StackPane {
         setLayoutX(node.getX());
         setLayoutY(node.getY());
 
-        // Card Container
         VBox cardContainer = new VBox(8);
         cardContainer.setAlignment(Pos.TOP_LEFT);
         cardContainer.setPadding(new Insets(10, 10, 10, 10));
@@ -133,7 +132,6 @@ public class NodeView extends StackPane {
 
         cardContainer.getChildren().addAll(header, statsBox);
 
-        // Input & Output Ports (10px circles)
         inputPort = new Circle(5);
         inputPort.getStyleClass().add("port-circle");
         StackPane.setAlignment(inputPort, Pos.CENTER_LEFT);
@@ -237,7 +235,6 @@ public class NodeView extends StackPane {
             port.setOnDragDetected(MouseEvent::consume);
         }
 
-        // Output port (source)
         outputPort.setOnMousePressed(event -> {
             portDragStarted = false;
             event.consume();
@@ -272,7 +269,6 @@ public class NodeView extends StackPane {
             event.consume();
         });
 
-        // Input port (target)
         inputPort.setOnMouseDragReleased(event -> {
             if (onConnectionDropped != null) {
                 onConnectionDropped.accept(this);

@@ -10,7 +10,6 @@ import java.util.List;
 /**
  * Result of executing a complete workflow.
  * Holds summary status, total duration, and immutable execution snapshots.
- * Shared contract between Frontend and Backend.
  */
 public final class ExecutionResult {
     private final boolean success;

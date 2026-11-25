@@ -10,7 +10,6 @@ import java.util.Map;
 /**
  * Immutable snapshot of workflow state at a specific execution step.
  * Crucial for Time-Travel Debugging.
- * Shared contract between Frontend and Backend.
  */
 public final class ExecutionSnapshot {
     private final int stepNumber;

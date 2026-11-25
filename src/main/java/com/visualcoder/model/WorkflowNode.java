@@ -13,7 +13,6 @@ import java.util.UUID;
 
 /**
  * Represents a single configurable step/block in the visual workflow canvas.
- * Shared contract between Frontend and Backend.
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class WorkflowNode {

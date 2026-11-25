@@ -99,11 +99,9 @@ public class NodeCanvas extends ScrollPane {
         canvasPane.setMinSize(CANVAS_WIDTH, CANVAS_HEIGHT);
         canvasPane.setStyle("-fx-background-color: #0D1117;");
 
-        // Background Dot Grid
         gridCanvas = new Canvas(CANVAS_WIDTH, CANVAS_HEIGHT);
         drawGrid();
 
-        // Layering
         wireLayer = new Pane();
         wireLayer.setPickOnBounds(false);
 
@@ -135,7 +133,6 @@ public class NodeCanvas extends ScrollPane {
     }
 
     private void setupEventHandlers() {
-        // Drag and drop from palette onto canvas
         canvasPane.setOnDragOver(this::handleDragOver);
         canvasPane.setOnDragDropped(this::handleDragDropped);
 
@@ -149,7 +146,6 @@ public class NodeCanvas extends ScrollPane {
             }
         });
 
-        // Middle mouse or Right click panning
         canvasPane.setOnMousePressed(event -> {
             if (event.getButton() == MouseButton.SECONDARY || event.getButton() == MouseButton.MIDDLE) {
                 panStartX = event.getSceneX();
@@ -186,7 +182,6 @@ public class NodeCanvas extends ScrollPane {
             }
         });
 
-        // Mouse wheel zooming with CTRL or scroll
         setOnScroll(event -> {
             if (event.isControlDown() || event.isMetaDown()) {
                 double delta = event.getDeltaY();
@@ -199,7 +194,6 @@ public class NodeCanvas extends ScrollPane {
             }
         });
 
-        // Keyboard shortcuts (Delete node or connection)
         setOnKeyPressed(event -> {
             if (event.getCode() == KeyCode.DELETE || event.getCode() == KeyCode.BACK_SPACE) {
                 if (selectedNodeView != null) {
@@ -251,12 +245,10 @@ public class NodeCanvas extends ScrollPane {
             return;
         }
 
-        // Render nodes
         for (WorkflowNode node : workflow.getNodes()) {
             renderNodeView(node);
         }
 
-        // Render connections
         for (Connection conn : workflow.getConnections()) {
             renderConnectionWire(conn);
         }
@@ -294,7 +286,6 @@ public class NodeCanvas extends ScrollPane {
         view.setOnDeleted(this::deleteNode);
         view.setOnPositionChanged(this::updateAllConnections);
 
-        // Connection handle interactions
         view.setOnConnectionDragStarted(this::startConnectionFrom);
         view.setOnConnectionDragged(this::followMouse);
         view.setOnConnectionDragFinished(this::cancelDraggedConnectionLater);
@@ -313,7 +304,6 @@ public class NodeCanvas extends ScrollPane {
             cancelActiveConnection();
         }
 
-        // Remove connected wires from UI
         List<Connection> toRemove = new ArrayList<>();
         for (Connection conn : connectionCurves.keySet()) {
             if (node.getId().equals(conn.getSourceId()) || node.getId().equals(conn.getTargetId())) {
@@ -324,7 +314,6 @@ public class NodeCanvas extends ScrollPane {
             removeConnectionWire(conn);
         }
 
-        // Remove node from workflow and UI
         nodeLayer.getChildren().remove(view);
         nodeViews.remove(node.getId());
         if (workflow != null) {
@@ -343,7 +332,6 @@ public class NodeCanvas extends ScrollPane {
         if (sourceId == null || targetId == null || sourceId.equals(targetId)) return;
         if (workflow == null) return;
 
-        // Avoid duplicates
         for (Connection c : workflow.getConnections()) {
             if (sourceId.equals(c.getSourceId()) && targetId.equals(c.getTargetId())) {
                 return;
@@ -376,7 +364,6 @@ public class NodeCanvas extends ScrollPane {
 
         updateCurveCoordinates(curve, sourceView, targetView);
 
-        // Click to select or delete connection
         curve.setOnMouseClicked(event -> {
             if (event.getButton() == MouseButton.PRIMARY) {
                 selectConnection(conn, curve);

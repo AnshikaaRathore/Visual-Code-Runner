@@ -26,7 +26,7 @@ import java.util.function.Consumer;
  *   <li>Halt on the first failed block and return the complete history.</li>
  * </ol>
  *
- * <p>HTTP Request blocks perform real network calls through {@link HttpRequestExecutor}.
+ * <p>Send Request blocks perform real network calls through {@link HttpRequestExecutor}.
  * Nothing in this class is simulated. Execution is cancellable: the engine checks the
  * thread interrupt flag between blocks, so a JavaFX {@code Task.cancel(true)} stops it.
  *
@@ -149,7 +149,6 @@ public class RealWorkflowEngine implements WorkflowEngine {
         String rawHeaders = node.getConfigValue("headers", "");
         String rawBody = node.getConfigValue("body", "");
 
-        // Variable substitution happens in the URL, the headers and the body.
         String url = UrlResolver.join(baseUrl, VariableResolver.resolveStrict(rawUrl, context, "request URL"));
         String headers = VariableResolver.resolveStrict(rawHeaders, context, "request headers");
         String body = VariableResolver.resolveStrict(rawBody, context, "request body");
@@ -167,7 +166,7 @@ public class RealWorkflowEngine implements WorkflowEngine {
                 response.getDurationMs(), response.getResponseBody().length());
 
         // The request block succeeds whenever the exchange completed. Whether the status
-        // code is acceptable is the job of an Assert Status block.
+        // code is acceptable is the job of a Check Response block.
         return ExecutionSnapshot.builder()
                 .stepNumber(stepNumber)
                 .nodeId(node.getId())

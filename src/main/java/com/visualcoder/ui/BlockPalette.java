@@ -61,7 +61,6 @@ public class BlockPalette extends VBox {
                 type.getDescription() + ".\nClick to add, or drag onto the canvas.");
         b.getStyleClass().add(colorClass);
 
-        // Drag onto the canvas
         b.setOnDragDetected(event -> {
             Dragboard db = b.startDragAndDrop(TransferMode.COPY);
             ClipboardContent content = new ClipboardContent();

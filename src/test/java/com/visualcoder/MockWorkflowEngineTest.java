@@ -36,7 +36,7 @@ public class MockWorkflowEngineTest {
         assertTrue(s1.getResponseBody().contains("mock-token-123"));
         assertTrue(s1.getResponseBody().contains("101"));
 
-        // Verify Step 2: Assert Status 200
+        // Verify Step 2: Check Response 200
         ExecutionSnapshot s2 = result.getSnapshotAt(1);
         assertEquals(2, s2.getStepNumber());
         assertTrue(s2.isSuccess());

@@ -8,9 +8,8 @@ import com.visualcoder.model.Workflow;
 import java.util.function.Consumer;
 
 /**
- * Main engine interface for executing workflows.
- * The backend developer will implement this interface for real HTTP execution.
- * Shared contract between Frontend and Backend.
+ * Contract for executing a workflow. Implemented by {@link RealWorkflowEngine} (real HTTP)
+ * and {@link MockWorkflowEngine} (simulated demo mode).
  */
 public interface WorkflowEngine {
 

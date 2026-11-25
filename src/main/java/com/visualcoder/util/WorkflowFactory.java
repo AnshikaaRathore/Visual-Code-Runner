@@ -22,17 +22,16 @@ public class WorkflowFactory {
             .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
 
     /**
-     * Creates the standard College Project Demo Workflow specified in Section 9:
-     * 1. POST /login
-     * 2. Assert status code = 200
-     * 3. Extract userId from JSON response
-     * 4. GET /orders/{userId}
-     * 5. Assert status code = 200
+     * Creates the 5-step demo workflow:
+     * 1. Send Request: POST /login
+     * 2. Check Response: status 200
+     * 3. Grab Value: userId from the JSON response
+     * 4. Send Request: GET /orders/{userId}
+     * 5. Check Response: status 200
      */
     public static Workflow createSampleWorkflow() {
         Workflow workflow = new Workflow();
 
-        // 1. POST /login
         WorkflowNode loginNode = new WorkflowNode(BlockType.REQUEST, 60, 160);
         loginNode.setConfigValue("name", "1. User Login");
         loginNode.setConfigValue("method", "POST");
@@ -41,14 +40,12 @@ public class WorkflowFactory {
         loginNode.setConfigValue("body", "{\n  \"username\": \"testuser\",\n  \"password\": \"password123\"\n}");
         workflow.addNode(loginNode);
 
-        // 2. Assert status = 200
         WorkflowNode assertLoginNode = new WorkflowNode(BlockType.ASSERT_STATUS, 360, 160);
         assertLoginNode.setConfigValue("name", "2. Check Login OK");
         assertLoginNode.setConfigValue("expectedStatus", "200");
         assertLoginNode.setConfigValue("description", "Status should be 200 (OK)");
         workflow.addNode(assertLoginNode);
 
-        // 3. Extract userId from response
         WorkflowNode extractNode = new WorkflowNode(BlockType.EXTRACT_JSON, 660, 160);
         extractNode.setConfigValue("name", "3. Grab User ID");
         extractNode.setConfigValue("jsonPath", "userId");
@@ -56,7 +53,6 @@ public class WorkflowFactory {
         extractNode.setConfigValue("description", "Grab the user id from the login response");
         workflow.addNode(extractNode);
 
-        // 4. GET /orders/{userId}
         WorkflowNode ordersNode = new WorkflowNode(BlockType.REQUEST, 960, 160);
         ordersNode.setConfigValue("name", "4. Get Orders");
         ordersNode.setConfigValue("method", "GET");
@@ -67,14 +63,12 @@ public class WorkflowFactory {
         ordersNode.setConfigValue("body", "");
         workflow.addNode(ordersNode);
 
-        // 5. Assert status = 200
         WorkflowNode assertOrdersNode = new WorkflowNode(BlockType.ASSERT_STATUS, 1260, 160);
         assertOrdersNode.setConfigValue("name", "5. Check Orders OK");
         assertOrdersNode.setConfigValue("expectedStatus", "200");
         assertOrdersNode.setConfigValue("description", "Status should be 200 (OK)");
         workflow.addNode(assertOrdersNode);
 
-        // Connect nodes sequentially
         workflow.addConnection(new Connection(loginNode.getId(), assertLoginNode.getId()));
         workflow.addConnection(new Connection(assertLoginNode.getId(), extractNode.getId()));
         workflow.addConnection(new Connection(extractNode.getId(), ordersNode.getId()));

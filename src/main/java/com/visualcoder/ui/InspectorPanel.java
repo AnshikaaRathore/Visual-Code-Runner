@@ -61,7 +61,6 @@ public class InspectorPanel extends VBox {
         setPrefWidth(340);
         setMinWidth(280);
 
-        // Form Container
         formContainer = new VBox(12);
         formContainer.setPadding(new Insets(14, 16, 20, 16));
 
@@ -83,7 +82,6 @@ public class InspectorPanel extends VBox {
     }
 
     private void setupFieldListeners() {
-        // Name
         txtName.textProperty().addListener((obs, oldVal, newVal) -> {
             if (!updatingFields && currentNode != null) {
                 currentNode.setConfigValue("name", newVal);
@@ -91,7 +89,6 @@ public class InspectorPanel extends VBox {
             }
         });
 
-        // Request Fields
         cmbMethod.valueProperty().addListener((obs, oldVal, newVal) -> {
             if (!updatingFields && currentNode != null && newVal != null) {
                 currentNode.setConfigValue("method", newVal);
@@ -120,7 +117,6 @@ public class InspectorPanel extends VBox {
             }
         });
 
-        // Assert Fields
         txtExpectedStatus.textProperty().addListener((obs, oldVal, newVal) -> {
             if (!updatingFields && currentNode != null) {
                 currentNode.setConfigValue("expectedStatus", newVal);
@@ -135,7 +131,6 @@ public class InspectorPanel extends VBox {
             }
         });
 
-        // Extract Fields
         txtJsonPath.textProperty().addListener((obs, oldVal, newVal) -> {
             if (!updatingFields && currentNode != null) {
                 currentNode.setConfigValue("jsonPath", newVal);
@@ -170,7 +165,6 @@ public class InspectorPanel extends VBox {
         formContainer.getChildren().clear();
         formContainer.getChildren().add(sectionHeader("Block details"));
 
-        // Common Name field
         txtName.setText(node.getName());
         formContainer.getChildren().addAll(
                 createLabel("Block name"),

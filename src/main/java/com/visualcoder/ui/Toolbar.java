@@ -46,7 +46,6 @@ public class Toolbar extends HBox {
         getStyleClass().add("app-toolbar");
         setAlignment(Pos.CENTER_LEFT);
 
-        // Breadcrumb: icon + "Visual Code Runner / <workflow name>"
         StackPane appIcon = new StackPane(new FontIcon(Feather.ACTIVITY));
         appIcon.getStyleClass().add("app-icon-box");
 
@@ -59,11 +58,9 @@ public class Toolbar extends HBox {
         HBox breadcrumb = new HBox(8, appIcon, lblApp, sep, lblWorkflowName);
         breadcrumb.setAlignment(Pos.CENTER_LEFT);
 
-        // Status chip
         lblStatus = new Label("Idle");
         lblStatus.getStyleClass().add("status-chip");
 
-        // Base URL
         Label lblBaseUrl = new Label("Base URL");
         lblBaseUrl.getStyleClass().add("field-label");
         txtBaseUrl = new TextField(DEFAULT_BASE_URL);
@@ -76,7 +73,6 @@ public class Toolbar extends HBox {
         HBox baseUrlBox = new HBox(6, lblBaseUrl, txtBaseUrl);
         baseUrlBox.setAlignment(Pos.CENTER_LEFT);
 
-        // Real | Mock segmented toggle
         ToggleGroup group = new ToggleGroup();
         tglReal = new ToggleButton("Real");
         tglMock = new ToggleButton("Mock");
@@ -98,7 +94,6 @@ public class Toolbar extends HBox {
         HBox segmented = new HBox(tglReal, tglMock);
         segmented.setAlignment(Pos.CENTER);
 
-        // Run / Stop
         btnRun = new Button("Run", new FontIcon(Feather.PLAY));
         btnRun.getStyleClass().add("run-button");
         btnRun.setTooltip(new Tooltip("Run the workflow"));
@@ -110,7 +105,6 @@ public class Toolbar extends HBox {
         btnStop.setVisible(false);
         btnStop.setManaged(false);
 
-        // Local API icon button with a status dot
         apiDot = new Circle(4);
         apiDot.getStyleClass().add("api-dot");
         StackPane apiGraphic = new StackPane(new FontIcon(Feather.SERVER), apiDot);
@@ -127,7 +121,7 @@ public class Toolbar extends HBox {
         getChildren().addAll(breadcrumb, spacer, lblStatus, baseUrlBox, segmented, btnLocalApi, btnStop, btnRun);
     }
 
-    /** True when the user selected the frontend mock engine instead of real HTTP execution. */
+    /** True when the user selected the mock engine instead of real HTTP execution. */
     public boolean isMockEngineSelected() {
         return ENGINE_MOCK.equals(engineMode.get());
     }

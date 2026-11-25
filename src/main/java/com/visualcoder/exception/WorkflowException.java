@@ -2,7 +2,6 @@ package com.visualcoder.exception;
 
 /**
  * Checked exception thrown during workflow validation or execution failures.
- * Shared contract between Frontend and Backend.
  */
 public class WorkflowException extends Exception {
     private final String nodeId;

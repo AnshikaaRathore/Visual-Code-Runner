@@ -65,7 +65,6 @@ public class TimelinePanel extends VBox {
         btnNext.setOnAction(e -> selectStep(selectedIndex + 1, true));
         btnLast.setOnAction(e -> selectStep(snapshots.size() - 1, true));
 
-        // Time-travel slider
         slider = new Slider(0, 0, 0);
         slider.getStyleClass().add("timeline-slider");
         slider.setBlockIncrement(1);
@@ -93,7 +92,6 @@ public class TimelinePanel extends VBox {
         updateNavigationButtons();
         syncSlider();
 
-        // Step cards
         stepsBox = new HBox(10);
         stepsBox.setAlignment(Pos.CENTER_LEFT);
         stepsBox.setPadding(new Insets(10, 12, 10, 12));
@@ -147,7 +145,6 @@ public class TimelinePanel extends VBox {
             stepsBox.getChildren().add(card);
         }
 
-        // Select the last (most recent) step by default
         selectStep(snapshots.size() - 1, false);
     }
 
