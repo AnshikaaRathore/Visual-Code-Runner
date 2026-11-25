@@ -6,6 +6,7 @@ import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
+import javafx.scene.control.Slider;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -16,7 +17,8 @@ import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
-import java.util.function.Consumer;
+import java.util.Collections;
+import java.util.function.BiConsumer;
 
 /**
  * Horizontal Time-Travel Debugging Timeline.
@@ -31,19 +33,24 @@ public class TimelinePanel extends VBox {
     private final Button btnPrev;
     private final Button btnNext;
     private final Button btnLast;
+    private final Slider slider;
+    private final Label lblStepCounter;
+    /** True while the panel itself moves the slider, so the slider listener does not re-enter. */
+    private boolean syncing;
 
     private final List<ExecutionSnapshot> snapshots = new ArrayList<>();
     private final List<HBox> stepCardNodes = new ArrayList<>();
     private int selectedIndex = -1;
 
-    private Consumer<ExecutionSnapshot> onSnapshotSelected;
+    /** Receives (snapshot, selectedByUser); false for live-run and programmatic selection. */
+    private BiConsumer<ExecutionSnapshot, Boolean> onSnapshotSelected;
     private static final SimpleDateFormat TIME_FMT = new SimpleDateFormat("HH:mm:ss.SSS");
 
     public TimelinePanel() {
         getStyleClass().add("timeline-container");
-        setPrefHeight(130);
-        setMinHeight(110);
-        setMaxHeight(150);
+        setPrefHeight(165);
+        setMinHeight(145);
+        setMaxHeight(190);
 
         // Header with controls
         HBox header = new HBox(12);
@@ -81,10 +88,36 @@ public class TimelinePanel extends VBox {
 
         updateNavigationButtons();
 
-        btnFirst.setOnAction(e -> selectStep(0));
-        btnPrev.setOnAction(e -> selectStep(selectedIndex - 1));
-        btnNext.setOnAction(e -> selectStep(selectedIndex + 1));
-        btnLast.setOnAction(e -> selectStep(snapshots.size() - 1));
+        btnFirst.setOnAction(e -> selectStep(0, true));
+        btnPrev.setOnAction(e -> selectStep(selectedIndex - 1, true));
+        btnNext.setOnAction(e -> selectStep(selectedIndex + 1, true));
+        btnLast.setOnAction(e -> selectStep(snapshots.size() - 1, true));
+
+        // Time-travel slider
+        slider = new Slider(0, 0, 0);
+        slider.getStyleClass().add("timeline-slider");
+        slider.setBlockIncrement(1);
+        slider.setMajorTickUnit(1);
+        slider.setMinorTickCount(0);
+        slider.setSnapToTicks(true);
+        slider.setShowTickMarks(true);
+        slider.valueProperty().addListener((obs, oldVal, newVal) -> {
+            if (syncing) return;
+            int idx = (int) Math.round(newVal.doubleValue());
+            if (idx != selectedIndex) {
+                selectStep(idx, true);
+            }
+        });
+        HBox.setHgrow(slider, Priority.ALWAYS);
+
+        lblStepCounter = new Label("Step 0 of 0");
+        lblStepCounter.setStyle("-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #C9CEDA;");
+        lblStepCounter.setMinWidth(80);
+
+        HBox sliderRow = new HBox(10, slider, lblStepCounter);
+        sliderRow.setAlignment(Pos.CENTER_LEFT);
+        sliderRow.setPadding(new Insets(2, 6, 0, 6));
+        syncSlider();
 
         header.getChildren().addAll(title, lblCurrentStepInfo, spacer, navGroup);
 
@@ -100,7 +133,7 @@ public class TimelinePanel extends VBox {
         scrollPane.setStyle("-fx-background-color: transparent; -fx-background: transparent;");
         VBox.setVgrow(scrollPane, Priority.ALWAYS);
 
-        getChildren().addAll(header, scrollPane);
+        getChildren().addAll(header, sliderRow, scrollPane);
 
         showEmptyPlaceholder();
     }
@@ -114,6 +147,7 @@ public class TimelinePanel extends VBox {
             selectedIndex = -1;
             showEmptyPlaceholder();
             updateNavigationButtons();
+            syncSlider();
             return;
         }
 
@@ -129,7 +163,7 @@ public class TimelinePanel extends VBox {
         }
 
         // Select the last (most recent) step by default
-        selectStep(snapshots.size() - 1);
+        selectStep(snapshots.size() - 1, false);
     }
 
     public void addSnapshot(ExecutionSnapshot snapshot) {
@@ -144,7 +178,7 @@ public class TimelinePanel extends VBox {
         stepCardNodes.add(card);
         stepsBox.getChildren().add(card);
 
-        selectStep(idx);
+        selectStep(idx, false);
     }
 
     private HBox createStepCard(ExecutionSnapshot snap, int index) {
@@ -180,36 +214,56 @@ public class TimelinePanel extends VBox {
         content.getChildren().addAll(topRow, lblMsg, lblTime);
         card.getChildren().add(content);
 
-        card.setOnMouseClicked(e -> selectStep(index));
+        card.setOnMouseClicked(e -> selectStep(index, true));
 
         return card;
     }
 
+    /** Programmatic selection (not treated as a user action). */
     public void selectStep(int index) {
+        selectStep(index, false);
+    }
+
+    private void selectStep(int index, boolean byUser) {
         if (index < 0 || index >= snapshots.size()) return;
 
         selectedIndex = index;
 
         for (int i = 0; i < stepCardNodes.size(); i++) {
             HBox card = stepCardNodes.get(i);
-            card.getStyleClass().remove("selected");
+            card.getStyleClass().removeAll("selected", "active-success", "active-failed");
             if (i == selectedIndex) {
                 card.getStyleClass().add("selected");
+                card.getStyleClass().add(snapshots.get(i).isSuccess() ? "active-success" : "active-failed");
             }
         }
 
         ExecutionSnapshot selectedSnapshot = snapshots.get(selectedIndex);
 
-        lblCurrentStepInfo.setText(String.format("Step %d of %d  |  %s  |  Status: %s",
-                selectedSnapshot.getStepNumber(),
-                snapshots.size(),
+        lblCurrentStepInfo.setText(String.format("%s  |  Status: %s",
                 selectedSnapshot.getBlockType() != null ? selectedSnapshot.getBlockType().getDisplayName() : "Unknown",
                 selectedSnapshot.getStatus()));
 
         updateNavigationButtons();
+        syncSlider();
 
         if (onSnapshotSelected != null) {
-            onSnapshotSelected.accept(selectedSnapshot);
+            onSnapshotSelected.accept(selectedSnapshot, byUser);
+        }
+    }
+
+    /** Pushes snapshot count and selection into the slider and its label without re-entering. */
+    private void syncSlider() {
+        syncing = true;
+        try {
+            int count = snapshots.size();
+            slider.setDisable(count == 0);
+            slider.setMax(Math.max(0, count - 1));
+            slider.setValue(Math.max(0, selectedIndex));
+            lblStepCounter.setText(count == 0 ? "Step 0 of 0"
+                    : String.format("Step %d of %d", selectedIndex + 1, count));
+        } finally {
+            syncing = false;
         }
     }
 
@@ -234,6 +288,15 @@ public class TimelinePanel extends VBox {
         selectedIndex = -1;
         showEmptyPlaceholder();
         updateNavigationButtons();
+        syncSlider();
+    }
+
+    public List<ExecutionSnapshot> getSnapshots() {
+        return Collections.unmodifiableList(snapshots);
+    }
+
+    public int getSelectedIndex() {
+        return selectedIndex;
     }
 
     public ExecutionSnapshot getSelectedSnapshot() {
@@ -243,7 +306,7 @@ public class TimelinePanel extends VBox {
         return null;
     }
 
-    public void setOnSnapshotSelected(Consumer<ExecutionSnapshot> onSnapshotSelected) {
+    public void setOnSnapshotSelected(BiConsumer<ExecutionSnapshot, Boolean> onSnapshotSelected) {
         this.onSnapshotSelected = onSnapshotSelected;
     }
 }

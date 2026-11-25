@@ -306,6 +306,10 @@
     -fx-border-color: #FF647C;
 }
 
+.node-card.current-step {
+    -fx-border-width: 3px;
+}
+
 .node-header {
     -fx-padding: 8px 12px;
     -fx-background-radius: 9px 9px 0 0;
@@ -573,6 +577,25 @@
 
 .timeline-step-card.active-failed {
     -fx-border-color: #FF647C;
+}
+
+.timeline-slider {
+    -fx-padding: 0 4px 0 4px;
+}
+
+.timeline-slider .track {
+    -fx-background-color: #303746;
+    -fx-background-radius: 3px;
+}
+
+.timeline-slider .thumb {
+    -fx-background-color: #8B7CFF;
+}
+
+.timeline-slider .axis {
+    -fx-tick-label-fill: #737D8F;
+    -fx-tick-length: 4px;
+    -fx-minor-tick-length: 0;
 }
 
 .timeline-step-num {

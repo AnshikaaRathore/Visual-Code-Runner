@@ -2,6 +2,7 @@ package com.visualcoder.ui;
 
 import com.visualcoder.model.BlockType;
 import com.visualcoder.model.Connection;
+import com.visualcoder.model.ExecutionSnapshot;
 import com.visualcoder.model.Workflow;
 import com.visualcoder.model.WorkflowNode;
 import com.visualcoder.util.WorkflowFactory;
@@ -573,6 +574,30 @@ public class NodeCanvas extends ScrollPane {
         }
     }
 
+    /**
+     * Rewinds the canvas to a point in history: every node goes neutral, then the status of
+     * snapshots 0..upToIndex (inclusive) is applied in order. Later nodes stay neutral and the
+     * node of the last applied snapshot gets the "current step" outline.
+     */
+    public void showStep(List<ExecutionSnapshot> snapshots, int upToIndex) {
+        resetAllNodeStatuses();
+        if (snapshots == null || upToIndex < 0) return;
+        int last = Math.min(upToIndex, snapshots.size() - 1);
+        for (int i = 0; i <= last; i++) {
+            ExecutionSnapshot snap = snapshots.get(i);
+            NodeView view = nodeViews.get(snap.getNodeId());
+            if (view != null) {
+                view.setExecutionStatus(snap.getStatus());
+            }
+        }
+        if (last >= 0) {
+            NodeView current = nodeViews.get(snapshots.get(last).getNodeId());
+            if (current != null) {
+                current.setCurrentStep(true);
+            }
+        }
+    }
+
     public void resetAllNodeStatuses() {
         for (NodeView view : nodeViews.values()) {
             view.resetExecutionStatus();
@@ -621,6 +646,8 @@ public class NodeCanvas extends ScrollPane {
     }
 
     private void notifyWorkflowModified() {
+        // Any structural edit invalidates the colors of the previous run.
+        resetAllNodeStatuses();
         if (onWorkflowModified != null) {
             onWorkflowModified.run();
         }

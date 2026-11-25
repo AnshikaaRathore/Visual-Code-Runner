@@ -155,17 +155,22 @@ public class MainWindow extends BorderPane {
         inspectorPanel.setOnNodeModified(node -> {
             if (node != null) {
                 nodeCanvas.refreshNodeView(node.getId());
+                // Editing a node makes the previous run's colors stale.
+                nodeCanvas.resetAllNodeStatuses();
             }
         });
 
         // Timeline selection -> Time-Travel Debugger
-        timelinePanel.setOnSnapshotSelected(snapshot -> {
+        timelinePanel.setOnSnapshotSelected((snapshot, byUser) -> {
             if (snapshot != null) {
                 outputPanel.displaySnapshot(snapshot);
-                nodeCanvas.highlightExecutingNode(snapshot.getNodeId(), snapshot.getStatus());
+                // Rewind: neutral everywhere, then statuses of steps 1..N only.
+                nodeCanvas.showStep(timelinePanel.getSnapshots(), timelinePanel.getSelectedIndex());
                 nodeCanvas.selectNodeById(snapshot.getNodeId());
-                outputPanel.log(String.format("Time-Travel to Step %d: %s (%s)",
-                        snapshot.getStepNumber(), snapshot.getBlockType(), snapshot.getStatus()));
+                if (byUser) {
+                    outputPanel.log(String.format("Time-Travel to Step %d: %s (%s)",
+                            snapshot.getStepNumber(), snapshot.getBlockType(), snapshot.getStatus()));
+                }
             }
         });
     }
@@ -253,6 +258,10 @@ public class MainWindow extends BorderPane {
             return;
         }
 
+        // Reset before validation so a blocked run never leaves the previous run's colors behind.
+        nodeCanvas.resetAllNodeStatuses();
+        timelinePanel.clearTimeline();
+
         boolean useMock = toolbar.isMockEngineSelected();
         final WorkflowEngine engine = useMock ? mockEngine : realEngine;
 
@@ -282,8 +291,6 @@ public class MainWindow extends BorderPane {
         }
 
         toolbar.setRunning(true);
-        nodeCanvas.resetAllNodeStatuses();
-        timelinePanel.clearTimeline();
         outputPanel.clearConsole();
 
         outputPanel.log("=================================================");
@@ -305,9 +312,8 @@ public class MainWindow extends BorderPane {
                 return engine.execute(wf, snapshot -> {
                     // Update UI progressively on FX Application Thread
                     Platform.runLater(() -> {
+                        // The timeline selection callback updates the output panel and canvas.
                         timelinePanel.addSnapshot(snapshot);
-                        outputPanel.displaySnapshot(snapshot);
-                        nodeCanvas.highlightExecutingNode(snapshot.getNodeId(), snapshot.getStatus());
                         outputPanel.log(String.format("Step %d [%s]: %s",
                                 snapshot.getStepNumber(), snapshot.getStatus(), snapshot.getMessage()));
                     });
@@ -339,9 +345,6 @@ public class MainWindow extends BorderPane {
 
             // Make the full immutable history available and land on the last step.
             timelinePanel.setSnapshots(result.getSnapshots());
-            if (result.getStepCount() > 0) {
-                timelinePanel.selectStep(result.getStepCount() - 1);
-            }
         });
 
         runningExecutionTask.setOnFailed(event -> {

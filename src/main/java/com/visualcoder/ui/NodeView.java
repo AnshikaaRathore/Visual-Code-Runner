@@ -366,6 +366,18 @@ public class NodeView extends StackPane {
 
     public void resetExecutionStatus() {
         setExecutionStatus(null);
+        setCurrentStep(false);
+    }
+
+    /** Marks this node as the step currently shown by the time-travel debugger (thicker outline). */
+    public void setCurrentStep(boolean current) {
+        if (current) {
+            if (!getStyleClass().contains("current-step")) {
+                getStyleClass().add("current-step");
+            }
+        } else {
+            getStyleClass().remove("current-step");
+        }
     }
 
     public WorkflowNode getNode() {
