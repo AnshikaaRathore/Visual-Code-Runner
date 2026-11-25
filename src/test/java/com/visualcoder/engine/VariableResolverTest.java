@@ -88,4 +88,15 @@ class VariableResolverTest {
                 VariableResolver.findPlaceholders("{userId} and {{token}}"));
         assertTrue(VariableResolver.findPlaceholders("{\"a\": \"b\"}").isEmpty());
     }
+
+    @Test
+    @DisplayName("JSON body with {userId} keeps its closing brace (resolver and context)")
+    void jsonBodyKeepsClosingBrace() throws WorkflowException {
+        context.setVariable("userId", 101);
+        String body = "{\"id\":{userId}}";
+        assertEquals("{\"id\":101}", VariableResolver.resolveStrict(body, context, "body"));
+        assertEquals("{\"id\":101}", context.resolvePlaceholders(body));
+        assertEquals("{\"id\":101}", context.resolvePlaceholders("{\"id\":{{userId}}}"));
+        assertEquals(java.util.Set.of("userId"), VariableResolver.findPlaceholders(body));
+    }
 }

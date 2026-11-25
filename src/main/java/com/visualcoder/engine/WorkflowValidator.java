@@ -150,6 +150,20 @@ public final class WorkflowValidator {
             }
         }
 
+        // --- Assert / Extract need an upstream Request ---------------------------
+        Map<String, List<String>> parents = new HashMap<>();
+        for (Connection c : validConnections) {
+            parents.computeIfAbsent(c.getTargetId(), k -> new ArrayList<>()).add(c.getSourceId());
+        }
+        for (WorkflowNode node : nodeMap.values()) {
+            BlockType t = node.getType();
+            if ((t == BlockType.ASSERT_STATUS || t == BlockType.EXTRACT_JSON)
+                    && !hasUpstreamRequest(node.getId(), parents, nodeMap)) {
+                errors.add("Block " + label(node, node.getId()) + " (" + t + ") has no upstream Request block. "
+                        + "Connect it after a Request block so there is a response to work on.");
+            }
+        }
+
         // --- Cycles ------------------------------------------------------------
         List<String> cycle = findCycle(nodeMap.keySet(), validConnections);
         if (cycle != null) {
@@ -197,13 +211,8 @@ public final class WorkflowValidator {
                 String expected = node.getConfigValue("expectedStatus", "").trim();
                 if (expected.isEmpty()) {
                     errors.add(name + ": no expected HTTP status code configured.");
-                } else if (!isPositiveInteger(expected)) {
-                    errors.add(name + ": expected status must be a number, got " + expected + ".");
-                } else {
-                    int code = Integer.parseInt(expected);
-                    if (code < 100 || code > 599) {
-                        errors.add(name + ": expected status " + code + " is outside the valid HTTP range 100-599.");
-                    }
+                } else if (!isValidStatusCode(expected)) {
+                    errors.add(name + ": Expected status must be a number between 100 and 599, got " + expected + ".");
                 }
             }
             case EXTRACT_JSON -> {
@@ -351,16 +360,49 @@ public final class WorkflowValidator {
         return String.join(" -> ", labels);
     }
 
-    private static boolean isPositiveInteger(String text) {
+    private static boolean isDigits(String text) {
         if (text == null || text.isEmpty()) {
             return false;
         }
         for (int i = 0; i < text.length(); i++) {
-            if (!Character.isDigit(text.charAt(i))) {
+            char ch = text.charAt(i);
+            if (ch < '0' || ch > '9') {
                 return false;
             }
         }
-        return Long.parseLong(text) > 0;
+        return true;
+    }
+
+    /** True for a positive whole number; never throws, even beyond long range. */
+    private static boolean isPositiveInteger(String text) {
+        return isDigits(text) && !text.replaceFirst("^0+", "").isEmpty();
+    }
+
+    /** True only for 100-599; never throws, even for huge or non-numeric input. */
+    private static boolean isValidStatusCode(String text) {
+        if (!isDigits(text) || text.length() > 9) {
+            return false;
+        }
+        int code = Integer.parseInt(text);
+        return code >= 100 && code <= 599;
+    }
+
+    private static boolean hasUpstreamRequest(String startId, Map<String, List<String>> parents,
+                                              Map<String, WorkflowNode> nodeMap) {
+        Deque<String> stack = new ArrayDeque<>(parents.getOrDefault(startId, List.of()));
+        Set<String> seen = new HashSet<>();
+        while (!stack.isEmpty()) {
+            String id = stack.pop();
+            if (!seen.add(id)) {
+                continue;
+            }
+            WorkflowNode n = nodeMap.get(id);
+            if (n != null && n.getType() == BlockType.REQUEST) {
+                return true;
+            }
+            stack.addAll(parents.getOrDefault(id, List.of()));
+        }
+        return false;
     }
 
     private static String label(WorkflowNode node, String fallbackId) {

@@ -16,7 +16,7 @@ import java.util.regex.Pattern;
  */
 public class ExecutionContext {
     private final Map<String, Object> variables;
-    private static final Pattern PLACEHOLDER_PATTERN = Pattern.compile("\\{\\{?([a-zA-Z0-9_.-]+)\\}?\\}");
+    private static final Pattern PLACEHOLDER_PATTERN = Pattern.compile("\\{\\{([a-zA-Z0-9_.-]+)\\}\\}|\\{([a-zA-Z0-9_.-]+)\\}");
 
     /*
      * Transient per-run execution state (added for the real backend engine).
@@ -141,7 +141,7 @@ public class ExecutionContext {
         Matcher matcher = PLACEHOLDER_PATTERN.matcher(input);
         StringBuilder sb = new StringBuilder();
         while (matcher.find()) {
-            String key = matcher.group(1);
+            String key = matcher.group(1) != null ? matcher.group(1) : matcher.group(2);
             if (variables.containsKey(key)) {
                 Object val = variables.get(key);
                 matcher.appendReplacement(sb, Matcher.quoteReplacement(String.valueOf(val)));

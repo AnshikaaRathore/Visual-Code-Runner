@@ -27,7 +27,7 @@ import java.util.regex.Pattern;
 public final class VariableResolver {
 
     /** Matches {name} and {{name}}. */
-    private static final Pattern PLACEHOLDER = Pattern.compile("\\{\\{?([a-zA-Z0-9_.-]+)\\}?\\}");
+    private static final Pattern PLACEHOLDER = Pattern.compile("\\{\\{([a-zA-Z0-9_.-]+)\\}\\}|\\{([a-zA-Z0-9_.-]+)\\}");
 
     private VariableResolver() {
     }
@@ -76,7 +76,7 @@ public final class VariableResolver {
         }
         Matcher matcher = PLACEHOLDER.matcher(input);
         while (matcher.find()) {
-            String name = matcher.group(1);
+            String name = nameOf(matcher);
             if (variables == null || !variables.containsKey(name)) {
                 missing.add(name);
             }
@@ -92,9 +92,14 @@ public final class VariableResolver {
         }
         Matcher matcher = PLACEHOLDER.matcher(input);
         while (matcher.find()) {
-            names.add(matcher.group(1));
+            names.add(nameOf(matcher));
         }
         return names;
+    }
+
+    /** Name captured by whichever alternative ({{name}} or {name}) matched. */
+    private static String nameOf(Matcher matcher) {
+        return matcher.group(1) != null ? matcher.group(1) : matcher.group(2);
     }
 
     private static String substitute(String input, Map<String, Object> variables) {
@@ -104,7 +109,7 @@ public final class VariableResolver {
         Matcher matcher = PLACEHOLDER.matcher(input);
         StringBuilder out = new StringBuilder();
         while (matcher.find()) {
-            String name = matcher.group(1);
+            String name = nameOf(matcher);
             String replacement = variables.containsKey(name)
                     ? String.valueOf(variables.get(name))
                     : matcher.group(0);

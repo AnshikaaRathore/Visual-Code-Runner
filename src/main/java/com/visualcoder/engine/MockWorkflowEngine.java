@@ -53,6 +53,8 @@ public class MockWorkflowEngine implements WorkflowEngine {
             throw new WorkflowException("Workflow cannot be null");
         }
 
+        WorkflowValidator.validateOrThrow(workflow);
+
         long startTime = System.currentTimeMillis();
         List<ExecutionSnapshot> snapshots = new ArrayList<>();
         ExecutionContext context = new ExecutionContext();
@@ -143,7 +145,7 @@ public class MockWorkflowEngine implements WorkflowEngine {
                 String rawUrl = node.getConfigValue("url", "https://api.example.com");
                 String method = node.getConfigValue("method", "GET").toUpperCase();
                 String resolvedUrl = context.resolvePlaceholders(rawUrl);
-                String headers = node.getConfigValue("headers", "");
+                String headers = context.resolvePlaceholders(node.getConfigValue("headers", ""));
                 String rawBody = node.getConfigValue("body", "");
                 String resolvedBody = context.resolvePlaceholders(rawBody);
 
@@ -260,15 +262,19 @@ public class MockWorkflowEngine implements WorkflowEngine {
                     }
                 }
 
-                // If path could not be parsed from mock response, provide fallback realistic mock value
                 if (extractedValue == null) {
-                    if ("userId".equalsIgnoreCase(path) || "userId".equalsIgnoreCase(varName)) {
-                        extractedValue = 101;
-                    } else if ("token".equalsIgnoreCase(path) || "token".equalsIgnoreCase(varName)) {
-                        extractedValue = "mock-token-123";
-                    } else {
-                        extractedValue = "extracted-sample-val";
-                    }
+                    return ExecutionSnapshot.builder()
+                            .stepNumber(stepNumber)
+                            .nodeId(node.getId())
+                            .blockType(BlockType.EXTRACT_JSON)
+                            .status("FAILED")
+                            .message(String.format("[MOCK EXECUTION] Extract failed: path '%s' was not found in the response", path))
+                            .error("JSON path '" + path + "' not found in response")
+                            .requestInfo(String.format("Extract JSON path '%s' into variable '%s'", path, varName))
+                            .responseBody(lastResponseBody != null ? lastResponseBody : "")
+                            .variables(context.getVariables())
+                            .timestamp(System.currentTimeMillis())
+                            .build();
                 }
 
                 context.setVariable(varName, extractedValue);
@@ -304,7 +310,7 @@ public class MockWorkflowEngine implements WorkflowEngine {
     private Object extractValueByPath(JsonNode root, String path) {
         if (root == null || path == null || path.isEmpty()) return null;
         // Clean leading slash or dot
-        String cleanPath = path.replaceAll("^[/.]", "");
+        String cleanPath = path.replaceAll("^[$]", "").replaceAll("^[/.]", "");
         String[] parts = cleanPath.split("[/.]");
         JsonNode current = root;
 

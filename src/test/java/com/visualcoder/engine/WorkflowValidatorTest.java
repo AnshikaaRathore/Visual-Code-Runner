@@ -176,4 +176,41 @@ class WorkflowValidatorTest {
         assertTrue(WorkflowValidator.validate(wf).stream().anyMatch(e -> e.contains("Duplicate block id")),
                 WorkflowValidator.validate(wf).toString());
     }
+
+    private static List<String> errorsFor(WorkflowNode... nodes) {
+        Workflow wf = new Workflow();
+        for (WorkflowNode n : nodes) {
+            wf.addNode(n);
+        }
+        for (int i = 0; i + 1 < nodes.length; i++) {
+            wf.addConnection(new Connection(nodes[i].getId(), nodes[i + 1].getId()));
+        }
+        return WorkflowValidator.validate(wf);
+    }
+
+    @Test
+    @DisplayName("Huge or non-numeric expected status gives a clear error, not an exception")
+    void badExpectedStatus() {
+        for (String bad : new String[]{"99999999999", "abc", "99", "600", "99999999999999999999999"}) {
+            List<String> errors = errorsFor(request("Req", "http://x"), assertStatus("Check", bad));
+            assertTrue(errors.stream().anyMatch(
+                    e -> e.contains("Expected status must be a number between 100 and 599")),
+                    "No clear error for " + bad + ": " + errors);
+        }
+        assertTrue(errorsFor(request("Req", "http://x"), assertStatus("Check", "200")).isEmpty());
+    }
+
+    @Test
+    @DisplayName("Lone Assert or Extract block without upstream Request is rejected by name")
+    void loneBlocksRejected() {
+        List<String> errors = errorsFor(assertStatus("Lonely Assert", "200"));
+        assertTrue(errors.stream().anyMatch(e -> e.contains("Lonely Assert") && e.contains("upstream Request")), "" + errors);
+
+        WorkflowNode extract = new WorkflowNode(BlockType.EXTRACT_JSON, 0, 0);
+        extract.setConfigValue("name", "Lonely Extract");
+        extract.setConfigValue("jsonPath", "$.a");
+        extract.setConfigValue("variableName", "a");
+        errors = errorsFor(extract);
+        assertTrue(errors.stream().anyMatch(e -> e.contains("Lonely Extract") && e.contains("upstream Request")), "" + errors);
+    }
 }

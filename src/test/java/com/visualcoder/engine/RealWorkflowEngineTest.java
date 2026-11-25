@@ -249,13 +249,14 @@ class RealWorkflowEngineTest {
     @Test
     @DisplayName("Assert and extract blocks with no preceding request fail with guidance")
     void blocksWithoutPrecedingRequest() throws Exception {
-        ExecutionResult assertResult = engine.execute(chain(assertNode("Assert", "200")));
-        assertFalse(assertResult.isSuccess());
-        assertTrue(assertResult.getSnapshotAt(0).getError().contains("Connect an HTTP Request block"));
+        // Validation now rejects these before execution, naming the block.
+        WorkflowException assertEx = assertThrows(WorkflowException.class,
+                () -> engine.execute(chain(assertNode("Assert", "200"))));
+        assertTrue(assertEx.getMessage().contains("Assert") && assertEx.getMessage().contains("upstream Request"));
 
-        ExecutionResult extractResult = engine.execute(chain(extractNode("Extract", "$.userId", "userId")));
-        assertFalse(extractResult.isSuccess());
-        assertTrue(extractResult.getSnapshotAt(0).getError().contains("Connect an HTTP Request block"));
+        WorkflowException extractEx = assertThrows(WorkflowException.class,
+                () -> engine.execute(chain(extractNode("Extract", "$.userId", "userId"))));
+        assertTrue(extractEx.getMessage().contains("Extract") && extractEx.getMessage().contains("upstream Request"));
     }
 
     @Test
