@@ -430,6 +430,18 @@
     -fx-effect: dropshadow(three-pass-box, #8B7CFF, 8, 0, 0, 0);
 }
 
+.port-circle.armed {
+    -fx-fill: #8B7CFF;
+    -fx-stroke: #FFB454;
+    -fx-effect: dropshadow(three-pass-box, #FFB454, 10, 0, 0, 0);
+}
+
+.port-circle.drop-target {
+    -fx-fill: #35C98A;
+    -fx-stroke: #FFFFFF;
+    -fx-effect: dropshadow(three-pass-box, #35C98A, 10, 0, 0, 0);
+}
+
 .port-label {
     -fx-font-size: 9px;
     -fx-text-fill: #929BAA;

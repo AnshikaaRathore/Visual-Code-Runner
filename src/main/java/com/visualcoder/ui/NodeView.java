@@ -2,10 +2,14 @@ package com.visualcoder.ui;
 
 import com.visualcoder.model.BlockType;
 import com.visualcoder.model.WorkflowNode;
+import javafx.beans.InvalidationListener;
 import javafx.geometry.Point2D;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.input.MouseButton;
+import javafx.scene.input.MouseDragEvent;
+import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -14,6 +18,7 @@ import javafx.scene.layout.VBox;
 import javafx.scene.shape.Circle;
 
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 /**
  * Visual JavaFX representation of a single WorkflowNode on the visual editor canvas.
@@ -32,8 +37,15 @@ public class NodeView extends StackPane {
     private Consumer<NodeView> onSelected;
     private Consumer<NodeView> onDeleted;
     private Runnable onPositionChanged;
-    private Consumer<Circle> onStartConnection;
-    private Consumer<Circle> onCompleteConnection;
+    private Consumer<NodeView> onConnectionDragStarted;
+    private Consumer<MouseEvent> onConnectionDragged;
+    private Runnable onConnectionDragFinished;
+    private Consumer<NodeView> onOutputPortClicked;
+    private Consumer<NodeView> onConnectionDropped;
+    private Predicate<NodeView> connectionAcceptor;
+
+    /** True from DRAG_DETECTED on the output port until the next press. */
+    private boolean portDragStarted;
 
     private double dragStartX;
     private double dragStartY;
@@ -104,6 +116,8 @@ public class NodeView extends StackPane {
         setupNodeDragging();
 
         getChildren().addAll(cardContainer, inputPort, outputPort);
+
+        setupGeometryListeners();
     }
 
     private void applyTypeStyling(HBox header, Label typeLabel) {
@@ -201,42 +215,123 @@ public class NodeView extends StackPane {
 
             node.setX(newX);
             node.setY(newY);
+            event.consume();
+        });
+    }
 
+    /**
+     * Ports consume their own mouse events, otherwise they would bubble to this node's
+     * move handler. Connecting works by dragging output to input, or by clicking each in turn.
+     */
+    private void setupPortInteractions() {
+        for (Circle port : new Circle[]{inputPort, outputPort}) {
+            port.setOnMousePressed(MouseEvent::consume);
+            port.setOnMouseDragged(MouseEvent::consume);
+            port.setOnMouseReleased(MouseEvent::consume);
+            port.setOnDragDetected(MouseEvent::consume);
+        }
+
+        // Output port (source)
+        outputPort.setOnMousePressed(event -> {
+            portDragStarted = false;
+            event.consume();
+        });
+        outputPort.setOnDragDetected(event -> {
+            if (event.getButton() == MouseButton.PRIMARY) {
+                portDragStarted = true;
+                // JavaFX only permits startFullDrag() from a DRAG_DETECTED handler.
+                outputPort.startFullDrag();
+                if (onConnectionDragStarted != null) {
+                    onConnectionDragStarted.accept(this);
+                }
+            }
+            event.consume();
+        });
+        outputPort.setOnMouseDragged(event -> {
+            if (portDragStarted && onConnectionDragged != null) {
+                onConnectionDragged.accept(event);
+            }
+            event.consume();
+        });
+        outputPort.setOnMouseReleased(event -> {
+            if (portDragStarted && onConnectionDragFinished != null) {
+                onConnectionDragFinished.run();
+            }
+            event.consume();
+        });
+        outputPort.setOnMouseClicked(event -> {
+            if (event.getButton() == MouseButton.PRIMARY && !portDragStarted && onOutputPortClicked != null) {
+                onOutputPortClicked.accept(this);
+            }
+            event.consume();
+        });
+
+        // Input port (target)
+        inputPort.setOnMouseDragReleased(event -> {
+            if (onConnectionDropped != null) {
+                onConnectionDropped.accept(this);
+            }
+            event.consume();
+        });
+        inputPort.setOnMouseClicked(event -> {
+            if (event.getButton() == MouseButton.PRIMARY && onConnectionDropped != null) {
+                onConnectionDropped.accept(this);
+            }
+            event.consume();
+        });
+        inputPort.addEventHandler(MouseDragEvent.MOUSE_DRAG_ENTERED, event -> highlightIfAcceptable());
+        inputPort.addEventHandler(MouseDragEvent.MOUSE_DRAG_EXITED, event -> setInputHighlighted(false));
+        inputPort.addEventHandler(MouseEvent.MOUSE_ENTERED, event -> highlightIfAcceptable());
+        inputPort.addEventHandler(MouseEvent.MOUSE_EXITED, event -> setInputHighlighted(false));
+    }
+
+    private void highlightIfAcceptable() {
+        setInputHighlighted(connectionAcceptor != null && connectionAcceptor.test(this));
+    }
+
+    /** Reports every change that moves a port, including the first layout pass. */
+    private void setupGeometryListeners() {
+        InvalidationListener listener = obs -> {
             if (onPositionChanged != null) {
                 onPositionChanged.run();
             }
-            event.consume();
-        });
-    }
-
-    private void setupPortInteractions() {
-        // Output Port (Source)
-        outputPort.setOnMousePressed(event -> {
-            if (onStartConnection != null) {
-                onStartConnection.accept(outputPort);
-            }
-            event.consume();
-        });
-
-        // Input Port (Target)
-        inputPort.setOnMouseReleased(event -> {
-            if (onCompleteConnection != null) {
-                onCompleteConnection.accept(inputPort);
-            }
-            event.consume();
-        });
+        };
+        layoutXProperty().addListener(listener);
+        layoutYProperty().addListener(listener);
+        widthProperty().addListener(listener);
+        heightProperty().addListener(listener);
+        // Ports are positioned after the node is resized, so they need listeners of their own.
+        for (Circle port : new Circle[]{inputPort, outputPort}) {
+            port.layoutXProperty().addListener(listener);
+            port.layoutYProperty().addListener(listener);
+        }
     }
 
     public Point2D getInputPortCenterInParent() {
-        double x = getLayoutX() + inputPort.getTranslateX() + inputPort.getRadius();
-        double y = getLayoutY() + (getHeight() > 0 ? getHeight() / 2.0 : 45);
-        return new Point2D(x, y);
+        return portCenterInParent(inputPort);
     }
 
     public Point2D getOutputPortCenterInParent() {
-        double x = getLayoutX() + (getWidth() > 0 ? getWidth() : 220) + outputPort.getTranslateX() - outputPort.getRadius();
-        double y = getLayoutY() + (getHeight() > 0 ? getHeight() / 2.0 : 45);
-        return new Point2D(x, y);
+        return portCenterInParent(outputPort);
+    }
+
+    private Point2D portCenterInParent(Circle port) {
+        return localToParent(port.localToParent(port.getCenterX(), port.getCenterY()));
+    }
+
+    public void setInputHighlighted(boolean highlighted) {
+        setPortStyle(inputPort, "drop-target", highlighted);
+    }
+
+    public void setOutputArmed(boolean armed) {
+        setPortStyle(outputPort, "armed", armed);
+    }
+
+    private static void setPortStyle(Circle port, String styleClass, boolean enabled) {
+        port.getStyleClass().remove(styleClass);
+        if (enabled) {
+            port.getStyleClass().add(styleClass);
+        }
     }
 
     public void setSelected(boolean selected) {
@@ -297,11 +392,28 @@ public class NodeView extends StackPane {
         this.onPositionChanged = onPositionChanged;
     }
 
-    public void setOnStartConnection(Consumer<Circle> onStartConnection) {
-        this.onStartConnection = onStartConnection;
+    public void setOnConnectionDragStarted(Consumer<NodeView> handler) {
+        this.onConnectionDragStarted = handler;
     }
 
-    public void setOnCompleteConnection(Consumer<Circle> onCompleteConnection) {
-        this.onCompleteConnection = onCompleteConnection;
+    public void setOnConnectionDragged(Consumer<MouseEvent> handler) {
+        this.onConnectionDragged = handler;
+    }
+
+    public void setOnConnectionDragFinished(Runnable handler) {
+        this.onConnectionDragFinished = handler;
+    }
+
+    public void setOnOutputPortClicked(Consumer<NodeView> handler) {
+        this.onOutputPortClicked = handler;
+    }
+
+    public void setOnConnectionDropped(Consumer<NodeView> handler) {
+        this.onConnectionDropped = handler;
+    }
+
+    /** Decides whether the pending connection may end at this node's input port. */
+    public void setConnectionAcceptor(Predicate<NodeView> acceptor) {
+        this.connectionAcceptor = acceptor;
     }
 }

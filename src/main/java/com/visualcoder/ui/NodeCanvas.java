@@ -5,8 +5,10 @@ import com.visualcoder.model.Connection;
 import com.visualcoder.model.Workflow;
 import com.visualcoder.model.WorkflowNode;
 import com.visualcoder.util.WorkflowFactory;
+import javafx.application.Platform;
 import javafx.beans.property.DoubleProperty;
 import javafx.beans.property.SimpleDoubleProperty;
+import javafx.event.EventHandler;
 import javafx.geometry.Point2D;
 import javafx.scene.Group;
 import javafx.scene.canvas.Canvas;
@@ -17,7 +19,10 @@ import javafx.scene.control.ScrollPane;
 import javafx.scene.input.DragEvent;
 import javafx.scene.input.Dragboard;
 import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseButton;
+import javafx.scene.input.MouseDragEvent;
+import javafx.scene.input.MouseEvent;
 import javafx.scene.input.TransferMode;
 import javafx.scene.layout.Pane;
 import javafx.scene.paint.Color;
@@ -58,6 +63,12 @@ public class NodeCanvas extends ScrollPane {
     // Interactive connection creation state
     private NodeView connectionSourceNode;
     private CubicCurve activeDrawingCurve;
+    private final EventHandler<KeyEvent> escapeFilter = event -> {
+        if (event.getCode() == KeyCode.ESCAPE && connectionSourceNode != null) {
+            cancelActiveConnection();
+            event.consume();
+        }
+    };
 
     // Zoom and pan
     private final DoubleProperty zoomLevel = new SimpleDoubleProperty(1.0);
@@ -119,9 +130,12 @@ public class NodeCanvas extends ScrollPane {
         canvasPane.setOnDragOver(this::handleDragOver);
         canvasPane.setOnDragDropped(this::handleDragDropped);
 
-        // Click canvas to deselect
+        // Click empty canvas to deselect and cancel a pending connection. The grid covers the
+        // whole pane, so it is the usual target. Clicks that end a drag are ignored.
         canvasPane.setOnMouseClicked(event -> {
-            if (event.getButton() == MouseButton.PRIMARY && event.getTarget() == canvasPane) {
+            boolean onEmptyCanvas = event.getTarget() == gridCanvas || event.getTarget() == canvasPane;
+            if (event.getButton() == MouseButton.PRIMARY && onEmptyCanvas && event.isStillSincePress()) {
+                cancelActiveConnection();
                 clearSelection();
             }
         });
@@ -144,17 +158,22 @@ public class NodeCanvas extends ScrollPane {
                 panStartX = event.getSceneX();
                 panStartY = event.getSceneY();
                 event.consume();
-            } else if (activeDrawingCurve != null) {
-                // Update live wire following mouse
-                updateActiveDrawingCurve(event.getX(), event.getY());
-                event.consume();
             }
         });
 
-        canvasPane.setOnMouseReleased(event -> {
-            if (activeDrawingCurve != null) {
-                cancelActiveConnection();
-                event.consume();
+        // Live wire of a click-to-connect gesture (a dragged wire is fed by its source port)
+        canvasPane.addEventFilter(MouseEvent.MOUSE_MOVED, this::followMouse);
+
+        // A wire dropped anywhere but an input port is cancelled
+        canvasPane.addEventHandler(MouseDragEvent.MOUSE_DRAG_RELEASED, event -> cancelActiveConnection());
+
+        // Esc cancels wherever the keyboard focus is
+        sceneProperty().addListener((obs, oldScene, newScene) -> {
+            if (oldScene != null) {
+                oldScene.removeEventFilter(KeyEvent.KEY_PRESSED, escapeFilter);
+            }
+            if (newScene != null) {
+                newScene.addEventFilter(KeyEvent.KEY_PRESSED, escapeFilter);
             }
         });
 
@@ -253,8 +272,12 @@ public class NodeCanvas extends ScrollPane {
         view.setOnPositionChanged(this::updateAllConnections);
 
         // Connection handle interactions
-        view.setOnStartConnection(port -> startConnectionFrom(view));
-        view.setOnCompleteConnection(port -> completeConnectionTo(view));
+        view.setOnConnectionDragStarted(this::startConnectionFrom);
+        view.setOnConnectionDragged(this::followMouse);
+        view.setOnConnectionDragFinished(this::cancelDraggedConnectionLater);
+        view.setOnOutputPortClicked(this::toggleArmedConnection);
+        view.setOnConnectionDropped(this::completeConnectionTo);
+        view.setConnectionAcceptor(this::canConnectTo);
 
         return view;
     }
@@ -262,6 +285,10 @@ public class NodeCanvas extends ScrollPane {
     public void deleteNode(NodeView view) {
         if (view == null) return;
         WorkflowNode node = view.getNode();
+
+        if (connectionSourceNode == view) {
+            cancelActiveConnection();
+        }
 
         // Remove connected wires from UI
         List<Connection> toRemove = new ArrayList<>();
@@ -385,11 +412,15 @@ public class NodeCanvas extends ScrollPane {
     // --- Interactive Wire Creation ---
 
     private void startConnectionFrom(NodeView sourceNode) {
+        cancelActiveConnection();
         connectionSourceNode = sourceNode;
+        sourceNode.setOutputArmed(true);
         Point2D start = sourceNode.getOutputPortCenterInParent();
 
         activeDrawingCurve = new CubicCurve();
         activeDrawingCurve.getStyleClass().add("connection-wire-drawing");
+        // The wire ends under the cursor and must not hide the port it is dropped on.
+        activeDrawingCurve.setMouseTransparent(true);
         activeDrawingCurve.setStartX(start.getX());
         activeDrawingCurve.setStartY(start.getY());
         activeDrawingCurve.setControlX1(start.getX() + 60);
@@ -400,6 +431,45 @@ public class NodeCanvas extends ScrollPane {
         activeDrawingCurve.setEndY(start.getY());
 
         wireLayer.getChildren().add(activeDrawingCurve);
+    }
+
+    /** Click-to-connect: the first click arms the output port, a second click disarms it. */
+    private void toggleArmedConnection(NodeView sourceNode) {
+        if (connectionSourceNode == sourceNode) {
+            cancelActiveConnection();
+        } else {
+            startConnectionFrom(sourceNode);
+        }
+    }
+
+    private void followMouse(MouseEvent event) {
+        if (activeDrawingCurve != null) {
+            Point2D p = canvasPane.sceneToLocal(event.getSceneX(), event.getSceneY());
+            updateActiveDrawingCurve(p.getX(), p.getY());
+        }
+    }
+
+    /**
+     * Cleans up a wire released outside the canvas, where no drop event reaches us. Deferred
+     * so that a drop on an input port, part of the same mouse release, is handled first.
+     */
+    private void cancelDraggedConnectionLater() {
+        CubicCurve draggedCurve = activeDrawingCurve;
+        Platform.runLater(() -> {
+            if (draggedCurve != null && activeDrawingCurve == draggedCurve) {
+                cancelActiveConnection();
+            }
+        });
+    }
+
+    private boolean canConnectTo(NodeView target) {
+        if (connectionSourceNode == null || workflow == null || target == connectionSourceNode) {
+            return false;
+        }
+        String sourceId = connectionSourceNode.getNode().getId();
+        String targetId = target.getNode().getId();
+        return workflow.getConnections().stream().noneMatch(c ->
+                sourceId.equals(c.getSourceId()) && targetId.equals(c.getTargetId()));
     }
 
     private void updateActiveDrawingCurve(double currentX, double currentY) {
@@ -421,10 +491,8 @@ public class NodeCanvas extends ScrollPane {
     }
 
     private void completeConnectionTo(NodeView targetNode) {
-        if (connectionSourceNode != null && targetNode != null) {
-            if (!connectionSourceNode.getNode().getId().equals(targetNode.getNode().getId())) {
-                addConnection(connectionSourceNode.getNode().getId(), targetNode.getNode().getId());
-            }
+        if (canConnectTo(targetNode)) {
+            addConnection(connectionSourceNode.getNode().getId(), targetNode.getNode().getId());
         }
         cancelActiveConnection();
     }
@@ -434,7 +502,11 @@ public class NodeCanvas extends ScrollPane {
             wireLayer.getChildren().remove(activeDrawingCurve);
             activeDrawingCurve = null;
         }
-        connectionSourceNode = null;
+        if (connectionSourceNode != null) {
+            connectionSourceNode.setOutputArmed(false);
+            connectionSourceNode = null;
+        }
+        nodeViews.values().forEach(view -> view.setInputHighlighted(false));
     }
 
     // --- Selection ---
