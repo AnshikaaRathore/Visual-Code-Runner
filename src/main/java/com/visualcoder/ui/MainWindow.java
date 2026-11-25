@@ -2,6 +2,7 @@ package com.visualcoder.ui;
 
 import com.visualcoder.engine.MockWorkflowEngine;
 import com.visualcoder.engine.RealWorkflowEngine;
+import com.visualcoder.engine.ValidationError;
 import com.visualcoder.engine.WorkflowValidator;
 import com.visualcoder.engine.WorkflowEngine;
 import com.visualcoder.model.BlockType;
@@ -155,6 +156,8 @@ public class MainWindow extends BorderPane {
         inspectorPanel.setOnNodeModified(node -> {
             if (node != null) {
                 nodeCanvas.refreshNodeView(node.getId());
+                // Live check: a config edit can fix or break a block (URL, variable name, ...).
+                nodeCanvas.revalidate();
                 // Editing a node makes the previous run's colors stale.
                 nodeCanvas.resetAllNodeStatuses();
             }
@@ -266,10 +269,13 @@ public class MainWindow extends BorderPane {
         final WorkflowEngine engine = useMock ? mockEngine : realEngine;
 
         // Pre-flight validation on the FX thread so the user gets an immediate, readable
-        // message instead of a failed execution. Mock mode skips it to stay a pure UI demo.
-        if (!useMock) {
-            java.util.List<String> problems = WorkflowValidator.validate(wf);
-            if (!problems.isEmpty()) {
+        // message instead of a failed execution. Applies to both engines: nothing invalid ever runs.
+        {
+            java.util.List<ValidationError> errors = WorkflowValidator.validate(wf);
+            if (!errors.isEmpty()) {
+                // Offending blocks go red on the canvas; the lists below name them too.
+                nodeCanvas.applyValidation(errors);
+                java.util.List<String> problems = errors.stream().map(err -> describeError(wf, err)).toList();
                 StringBuilder sb = new StringBuilder("The workflow cannot be executed:\n");
                 for (String problem : problems) {
                     sb.append("\n  • ").append(problem);
@@ -285,7 +291,7 @@ public class MainWindow extends BorderPane {
             }
 
             // Convenience: the demo workflow targets the bundled local API, so start it on demand.
-            if (workflowTargetsLocalApi(wf) && !localApiServer.isRunning()) {
+            if (!useMock && workflowTargetsLocalApi(wf) && !localApiServer.isRunning()) {
                 startLocalApi();
             }
         }
@@ -369,6 +375,20 @@ public class MainWindow extends BorderPane {
         Thread execThread = new Thread(runningExecutionTask, "Workflow-Execution-Thread");
         execThread.setDaemon(true);
         execThread.start();
+    }
+
+    /** The error message, plus the names of the blocks it concerns when the message omits them. */
+    private static String describeError(Workflow wf, ValidationError error) {
+        java.util.List<String> missing = new java.util.ArrayList<>();
+        for (String id : error.nodeIds()) {
+            for (WorkflowNode node : wf.getNodes()) {
+                if (id.equals(node.getId()) && !error.message().contains(node.getName())) {
+                    missing.add("'" + node.getName() + "'");
+                }
+            }
+        }
+        return missing.isEmpty() ? error.message()
+                : error.message() + " [blocks: " + String.join(", ", missing) + "]";
     }
 
     private void stopWorkflow() {

@@ -37,27 +37,35 @@ public final class WorkflowValidator {
 
     /** Throws a {@link WorkflowException} listing every problem found, or returns quietly. */
     public static void validateOrThrow(Workflow workflow) throws WorkflowException {
-        List<String> errors = validate(workflow);
+        List<ValidationError> errors = validate(workflow);
         if (!errors.isEmpty()) {
             StringBuilder sb = new StringBuilder("Workflow validation failed:");
-            for (String error : errors) {
-                sb.append("\n  - ").append(error);
+            for (ValidationError error : errors) {
+                sb.append("\n  - ").append(error.message());
             }
             throw new WorkflowException(sb.toString());
         }
     }
 
-    /** Returns a list of human readable validation problems; empty means the workflow is runnable. */
-    public static List<String> validate(Workflow workflow) {
-        List<String> errors = new ArrayList<>();
+    private static void add(List<ValidationError> errors, String message, String... nodeIds) {
+        errors.add(new ValidationError(message, List.of(nodeIds)));
+    }
+
+    /**
+     * Returns the validation problems, each with the ids of the blocks it concerns; empty means
+     * the workflow is runnable. Pure graph analysis: nothing is executed and no I/O happens, so
+     * it is cheap enough to call on every edit.
+     */
+    public static List<ValidationError> validate(Workflow workflow) {
+        List<ValidationError> errors = new ArrayList<>();
 
         if (workflow == null) {
-            errors.add("Workflow is null.");
+            add(errors, "Workflow is null.");
             return errors;
         }
         List<WorkflowNode> nodes = workflow.getNodes();
         if (nodes == null || nodes.isEmpty()) {
-            errors.add("Workflow contains no blocks. Drag blocks from the palette onto the canvas.");
+            add(errors, "Workflow contains no blocks. Drag blocks from the palette onto the canvas.");
             return errors;
         }
 
@@ -67,22 +75,22 @@ public final class WorkflowValidator {
 
         for (WorkflowNode node : nodes) {
             if (node == null) {
-                errors.add("Workflow contains a null block.");
+                add(errors, "Workflow contains a null block.");
                 continue;
             }
             String id = node.getId();
             if (id == null || id.isBlank()) {
-                errors.add("Block " + describe(node) + " has no id.");
+                add(errors, "Block " + describe(node) + " has no id.");
                 continue;
             }
             if (!seenIds.add(id)) {
-                errors.add("Duplicate block id " + id + ". Every block must have a unique id.");
+                add(errors, "Duplicate block id " + id + ". Every block must have a unique id.", id);
                 continue;
             }
             nodeMap.put(id, node);
 
             if (node.getType() == null) {
-                errors.add("Block " + describe(node) + " has no block type.");
+                add(errors, "Block " + describe(node) + " has no block type.", id);
                 continue;
             }
             errors.addAll(validateNodeConfig(node));
@@ -104,31 +112,31 @@ public final class WorkflowValidator {
 
         for (Connection c : connections) {
             if (c == null) {
-                errors.add("Workflow contains a null connection.");
+                add(errors, "Workflow contains a null connection.");
                 continue;
             }
             String source = c.getSourceId();
             String target = c.getTargetId();
 
             if (source == null || target == null) {
-                errors.add("Connection with a missing endpoint (source=" + source + ", target=" + target + ").");
+                add(errors, "Connection with a missing endpoint (source=" + source + ", target=" + target + ").");
                 continue;
             }
             if (source.equals(target)) {
-                errors.add("Block " + label(nodeMap.get(source), source) + " is connected to itself.");
+                add(errors, label(nodeMap.get(source), source) + " is connected to itself.", source);
                 continue;
             }
             if (!nodeMap.containsKey(source)) {
-                errors.add("Connection references a source block that does not exist: " + source + ".");
+                add(errors, "Connection references a source block that does not exist: " + source + ".");
                 continue;
             }
             if (!nodeMap.containsKey(target)) {
-                errors.add("Connection references a target block that does not exist: " + target + ".");
+                add(errors, "Connection references a target block that does not exist: " + target + ".");
                 continue;
             }
             if (!seenEdges.add(source + "->" + target)) {
-                errors.add("Duplicate connection between " + label(nodeMap.get(source), source)
-                        + " and " + label(nodeMap.get(target), target) + ".");
+                add(errors, "Duplicate connection between " + label(nodeMap.get(source), source)
+                        + " and " + label(nodeMap.get(target), target) + ".", source, target);
                 continue;
             }
             validConnections.add(c);
@@ -139,14 +147,16 @@ public final class WorkflowValidator {
         // --- Branching (unsupported in the MVP) -------------------------------
         for (Map.Entry<String, Integer> e : outDegree.entrySet()) {
             if (e.getValue() > 1) {
-                errors.add("Block " + label(nodeMap.get(e.getKey()), e.getKey()) + " has " + e.getValue()
-                        + " outgoing connections. Branching workflows are not supported yet; keep a single path.");
+                add(errors, label(nodeMap.get(e.getKey()), e.getKey()) + " has " + e.getValue()
+                        + " outgoing connections. Branching workflows are not supported yet; keep a single path.",
+                        e.getKey());
             }
         }
         for (Map.Entry<String, Integer> e : inDegree.entrySet()) {
             if (e.getValue() > 1) {
-                errors.add("Block " + label(nodeMap.get(e.getKey()), e.getKey()) + " has " + e.getValue()
-                        + " incoming connections. Merging workflows are not supported yet; keep a single path.");
+                add(errors, label(nodeMap.get(e.getKey()), e.getKey()) + " has " + e.getValue()
+                        + " incoming connections. Merging workflows are not supported yet; keep a single path.",
+                        e.getKey());
             }
         }
 
@@ -158,72 +168,135 @@ public final class WorkflowValidator {
         for (WorkflowNode node : nodeMap.values()) {
             BlockType t = node.getType();
             if ((t == BlockType.ASSERT_STATUS || t == BlockType.EXTRACT_JSON)
+                    && inDegree.get(node.getId()) > 0
                     && !hasUpstreamRequest(node.getId(), parents, nodeMap)) {
-                errors.add("Block " + label(node, node.getId()) + " (" + t + ") has no upstream Request block. "
-                        + "Connect it after a Request block so there is a response to work on.");
+                add(errors, label(node, node.getId()) + " is not connected to any Request (no upstream Request "
+                        + "block). Connect it after a Request block so there is a response to work on.",
+                        node.getId());
             }
         }
 
         // --- Cycles ------------------------------------------------------------
         List<String> cycle = findCycle(nodeMap.keySet(), validConnections);
         if (cycle != null) {
-            errors.add("Workflow contains a cycle: " + describeCycle(cycle, nodeMap)
-                    + ". Remove a connection so execution can terminate.");
+            add(errors, "Workflow contains a cycle: " + describeCycle(cycle, nodeMap)
+                    + ". Remove a connection so execution can terminate.", cycle.toArray(new String[0]));
         }
 
-        // --- Single path requirement -------------------------------------------
-        if (cycle == null && nodeMap.size() > 1) {
-            long roots = inDegree.entrySet().stream().filter(e -> e.getValue() == 0).count();
-            if (roots > 1) {
-                errors.add("Workflow has " + roots + " disconnected starting blocks. Connect the blocks into one "
-                        + "path so the execution order is unambiguous.");
+        // --- Starting blocks ---------------------------------------------------
+        // Exactly one start is allowed, and it must be a Request. The best Request start (longest
+        // chain, then canvas order) stays unflagged; every other start is flagged by name.
+        if (cycle == null) {
+            Map<String, List<String>> children = new HashMap<>();
+            for (Connection c : validConnections) {
+                children.computeIfAbsent(c.getSourceId(), k -> new ArrayList<>()).add(c.getTargetId());
             }
+            String keep = null;
+            int keepLength = -1;
+            for (String id : nodeMap.keySet()) {
+                if (inDegree.get(id) == 0 && nodeMap.get(id).getType() == BlockType.REQUEST) {
+                    int length = chainLength(id, children);
+                    if (length > keepLength) {
+                        keep = id;
+                        keepLength = length;
+                    }
+                }
+            }
+            for (String id : nodeMap.keySet()) {
+                if (inDegree.get(id) == 0 && !id.equals(keep)) {
+                    add(errors, label(nodeMap.get(id), id) + " has no incoming wire. "
+                            + "Connect it after a previous step.", id);
+                }
+            }
+        }
+
+        // --- Variables must be extracted before use ---------------------------------
+        if (cycle == null) {
+            errors.addAll(checkVariables(workflow));
         }
 
         return errors;
     }
 
+    /**
+     * For every {var} or {{var}} in a Request's URL, headers or body, an Extract block with that
+     * variableName must come earlier in the execution order.
+     */
+    private static List<ValidationError> checkVariables(Workflow workflow) {
+        List<ValidationError> errors = new ArrayList<>();
+        List<WorkflowNode> order;
+        try {
+            order = determineExecutionOrder(workflow);
+        } catch (WorkflowException ex) {
+            return errors; // a cycle is reported separately
+        }
+        Set<String> extracted = new HashSet<>();
+        for (WorkflowNode node : order) {
+            if (node.getType() == BlockType.REQUEST) {
+                Set<String> used = new LinkedHashSet<>();
+                for (String field : new String[]{"url", "headers", "body"}) {
+                    used.addAll(VariableResolver.findPlaceholders(node.getConfigValue(field, "")));
+                }
+                for (String name : used) {
+                    if (!extracted.contains(name)) {
+                        add(errors, "'" + node.getName() + "' uses {" + name + "} before it is extracted",
+                                node.getId());
+                    }
+                }
+            } else if (node.getType() == BlockType.EXTRACT_JSON) {
+                String variable = node.getConfigValue("variableName", "").trim();
+                if (!variable.isEmpty()) {
+                    extracted.add(variable);
+                }
+            }
+        }
+        return errors;
+    }
+
     /** Per block type configuration requirements. */
-    private static List<String> validateNodeConfig(WorkflowNode node) {
-        List<String> errors = new ArrayList<>();
+    private static List<ValidationError> validateNodeConfig(WorkflowNode node) {
+        List<ValidationError> errors = new ArrayList<>();
         String name = label(node, node.getId());
+        String id = node.getId();
         BlockType type = node.getType();
 
         switch (type) {
             case REQUEST -> {
                 String url = node.getConfigValue("url", "").trim();
                 if (url.isEmpty()) {
-                    errors.add(name + ": the request URL is empty.");
+                    add(errors, name + ": the request URL is empty.", id);
                 }
                 String method = node.getConfigValue("method", "").trim().toUpperCase(Locale.ROOT);
                 if (method.isEmpty()) {
-                    errors.add(name + ": no HTTP method selected.");
+                    add(errors, name + ": no HTTP method selected.", id);
                 } else if (!HttpRequestExecutor.SUPPORTED_METHODS.contains(method)) {
-                    errors.add(name + ": unsupported HTTP method " + method + ". Supported: "
-                            + HttpRequestExecutor.SUPPORTED_METHODS + ".");
+                    add(errors, name + ": unsupported HTTP method " + method + ". Supported: "
+                            + HttpRequestExecutor.SUPPORTED_METHODS + ".", id);
                 }
                 String timeout = node.getConfigValue("timeoutMs", "").trim();
                 if (!timeout.isEmpty() && !isPositiveInteger(timeout)) {
-                    errors.add(name + ": timeoutMs must be a positive whole number of milliseconds, got " + timeout + ".");
+                    add(errors, name + ": timeoutMs must be a positive whole number of milliseconds, got "
+                            + timeout + ".", id);
                 }
             }
             case ASSERT_STATUS -> {
                 String expected = node.getConfigValue("expectedStatus", "").trim();
                 if (expected.isEmpty()) {
-                    errors.add(name + ": no expected HTTP status code configured.");
+                    add(errors, name + ": no expected HTTP status code configured.", id);
                 } else if (!isValidStatusCode(expected)) {
-                    errors.add(name + ": Expected status must be a number between 100 and 599, got " + expected + ".");
+                    add(errors, name + ": Expected status must be a number between 100 and 599, got "
+                            + expected + ".", id);
                 }
             }
             case EXTRACT_JSON -> {
                 if (node.getConfigValue("jsonPath", "").trim().isEmpty()) {
-                    errors.add(name + ": no JSON extraction path configured.");
+                    add(errors, name + ": no JSON extraction path configured.", id);
                 }
                 if (node.getConfigValue("variableName", "").trim().isEmpty()) {
-                    errors.add(name + ": no destination variable name configured.");
+                    add(errors, name + ": no destination variable name configured.", id);
                 }
             }
-            default -> errors.add(name + ": unsupported block type " + type + ".");
+            default -> add(errors, name + ": unsupported block type " + type + ".", id);
         }
         return errors;
     }
@@ -387,6 +460,19 @@ public final class WorkflowValidator {
         return code >= 100 && code <= 599;
     }
 
+    /** Number of blocks reachable from {@code startId}, itself included. */
+    private static int chainLength(String startId, Map<String, List<String>> children) {
+        Deque<String> stack = new ArrayDeque<>(List.of(startId));
+        Set<String> seen = new HashSet<>();
+        while (!stack.isEmpty()) {
+            String id = stack.pop();
+            if (seen.add(id)) {
+                stack.addAll(children.getOrDefault(id, List.of()));
+            }
+        }
+        return seen.size();
+    }
+
     private static boolean hasUpstreamRequest(String startId, Map<String, List<String>> parents,
                                               Map<String, WorkflowNode> nodeMap) {
         Deque<String> stack = new ArrayDeque<>(parents.getOrDefault(startId, List.of()));
@@ -409,7 +495,12 @@ public final class WorkflowValidator {
         if (node == null) {
             return fallbackId != null ? fallbackId : "(unknown block)";
         }
-        return node.getName();
+        String kind = switch (node.getType() == null ? BlockType.REQUEST : node.getType()) {
+            case REQUEST -> "Request";
+            case ASSERT_STATUS -> "Assert Status";
+            case EXTRACT_JSON -> "Extract";
+        };
+        return kind + " '" + node.getName() + "'";
     }
 
     private static String describe(WorkflowNode node) {

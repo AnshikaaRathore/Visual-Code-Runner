@@ -306,6 +306,19 @@
     -fx-border-color: #FF647C;
 }
 
+.node-card.invalid {
+    -fx-border-color: #FF3B57;
+    -fx-border-style: segments(7, 5);
+    -fx-border-width: 2px;
+}
+
+.node-warning-icon {
+    -fx-text-fill: #FF3B57;
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+    -fx-cursor: hand;
+}
+
 .node-card.current-step {
     -fx-border-width: 3px;
 }
@@ -444,6 +457,12 @@
     -fx-fill: #35C98A;
     -fx-stroke: #FFFFFF;
     -fx-effect: dropshadow(three-pass-box, #35C98A, 10, 0, 0, 0);
+}
+
+.port-circle.invalid {
+    -fx-fill: #FF3B57;
+    -fx-stroke: #FF9AA8;
+    -fx-effect: dropshadow(three-pass-box, #FF3B57, 8, 0, 0, 0);
 }
 
 .port-label {

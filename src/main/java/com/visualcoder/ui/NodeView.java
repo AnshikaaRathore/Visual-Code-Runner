@@ -7,6 +7,7 @@ import javafx.geometry.Point2D;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.control.Tooltip;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseDragEvent;
 import javafx.scene.input.MouseEvent;
@@ -32,6 +33,8 @@ public class NodeView extends StackPane {
     private final Label lblTitle;
     private final Label lblType;
     private final Label lblStatusIcon;
+    private final Label lblWarning;
+    private final Tooltip warningTooltip = new Tooltip();
     private final VBox bodyContent;
 
     private Consumer<NodeView> onSelected;
@@ -86,10 +89,18 @@ public class NodeView extends StackPane {
             }
         });
 
+        lblWarning = new Label("\u26A0");
+        lblWarning.getStyleClass().add("node-warning-icon");
+        lblWarning.setTooltip(warningTooltip);
+        warningTooltip.setWrapText(true);
+        warningTooltip.setMaxWidth(320);
+        lblWarning.setVisible(false);
+        lblWarning.setManaged(false);
+
         Region headerSpacer = new Region();
         HBox.setHgrow(headerSpacer, Priority.ALWAYS);
 
-        header.getChildren().addAll(lblStatusIcon, lblTitle, headerSpacer, lblType, btnDelete);
+        header.getChildren().addAll(lblStatusIcon, lblTitle, headerSpacer, lblWarning, lblType, btnDelete);
 
         // Header type styling
         applyTypeStyling(header, lblType);
@@ -332,6 +343,31 @@ public class NodeView extends StackPane {
         if (enabled) {
             port.getStyleClass().add(styleClass);
         }
+    }
+
+    /** Convenience for {@link #setInvalid(boolean, String, boolean)} without details. */
+    public void setInvalid(boolean invalid) {
+        setInvalid(invalid, null, false);
+    }
+
+    /**
+     * Shows or clears the validation problem state: red dashed border and a warning icon whose
+     * tooltip carries the error text. {@code flagInputPort} also turns the input port red (used
+     * when the block needs an incoming wire and has none).
+     */
+    public void setInvalid(boolean invalid, String message, boolean flagInputPort) {
+        getStyleClass().remove("invalid");
+        if (invalid) {
+            getStyleClass().add("invalid");
+        }
+        lblWarning.setVisible(invalid);
+        lblWarning.setManaged(invalid);
+        warningTooltip.setText(invalid && message != null ? message : "");
+        setPortStyle(inputPort, "invalid", invalid && flagInputPort);
+    }
+
+    public boolean isInvalid() {
+        return getStyleClass().contains("invalid");
     }
 
     public void setSelected(boolean selected) {

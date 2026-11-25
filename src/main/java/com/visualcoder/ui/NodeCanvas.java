@@ -1,5 +1,7 @@
 package com.visualcoder.ui;
 
+import com.visualcoder.engine.ValidationError;
+import com.visualcoder.engine.WorkflowValidator;
 import com.visualcoder.model.BlockType;
 import com.visualcoder.model.Connection;
 import com.visualcoder.model.ExecutionSnapshot;
@@ -33,6 +35,9 @@ import javafx.scene.transform.Scale;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.Set;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
@@ -249,6 +254,7 @@ public class NodeCanvas extends ScrollPane {
         for (Connection conn : workflow.getConnections()) {
             renderConnectionWire(conn);
         }
+        revalidate();
     }
 
     public WorkflowNode addNode(BlockType type, double x, double y) {
@@ -645,9 +651,49 @@ public class NodeCanvas extends ScrollPane {
         this.onWorkflowModified = onWorkflowModified;
     }
 
+    /**
+     * Re-runs the (execution-free) validation and updates the invalid styling of every block:
+     * blocks named by an error turn red, blocks that are fixed are cleared again.
+     *
+     * @return the current validation errors
+     */
+    public List<ValidationError> revalidate() {
+        List<ValidationError> errors = workflow == null ? List.of() : WorkflowValidator.validate(workflow);
+        applyValidation(errors);
+        return errors;
+    }
+
+    /** Marks the blocks named by {@code errors} invalid and clears every other block. */
+    public void applyValidation(List<ValidationError> errors) {
+        Map<String, List<String>> messagesByNode = new LinkedHashMap<>();
+        for (ValidationError error : errors) {
+            for (String id : error.nodeIds()) {
+                messagesByNode.computeIfAbsent(id, k -> new ArrayList<>()).add(error.message());
+            }
+        }
+        Set<String> hasIncoming = new HashSet<>();
+        if (workflow != null) {
+            for (Connection c : workflow.getConnections()) {
+                hasIncoming.add(c.getTargetId());
+            }
+        }
+        for (NodeView view : nodeViews.values()) {
+            String id = view.getNode().getId();
+            List<String> messages = messagesByNode.get(id);
+            if (messages == null) {
+                view.setInvalid(false);
+            } else {
+                // A first Request legitimately has no input wire; Assert/Extract blocks need one.
+                boolean needsInput = view.getNode().getType() != BlockType.REQUEST;
+                view.setInvalid(true, String.join(System.lineSeparator(), messages), needsInput && !hasIncoming.contains(id));
+            }
+        }
+    }
+
     private void notifyWorkflowModified() {
         // Any structural edit invalidates the colors of the previous run.
         resetAllNodeStatuses();
+        revalidate();
         if (onWorkflowModified != null) {
             onWorkflowModified.run();
         }

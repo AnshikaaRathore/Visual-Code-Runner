@@ -65,4 +65,15 @@ class MockEngineFixesTest {
         assertTrue(result.isSuccess());
         assertTrue(result.getSnapshotAt(2).getRequestInfo().contains("Bearer mock-token-123"));
     }
+
+    @Test
+    void mockEngineNeverExecutesInvalidWorkflow() {
+        Workflow wf = new Workflow();
+        wf.addNode(request("http://x/api/orders/{userId}")); // used before extracted
+        java.util.List<Object> steps = new java.util.ArrayList<>();
+        WorkflowException ex = assertThrows(WorkflowException.class,
+                () -> new MockWorkflowEngine(0).execute(wf, steps::add));
+        assertTrue(ex.getMessage().contains("uses {userId} before it is extracted"), ex.getMessage());
+        assertTrue(steps.isEmpty(), "No step may run for an invalid workflow");
+    }
 }

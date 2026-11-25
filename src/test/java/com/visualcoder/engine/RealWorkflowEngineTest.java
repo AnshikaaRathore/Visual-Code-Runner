@@ -232,18 +232,15 @@ class RealWorkflowEngineTest {
     }
 
     @Test
-    @DisplayName("An undefined variable in a URL fails the step instead of sending a broken request")
+    @DisplayName("An undefined variable in a URL is rejected by validation before any request is sent")
     void undefinedVariableFailsStep() throws Exception {
         Workflow wf = chain(
                 requestNode("Orders", "GET", base + "/api/orders/{userId}", ""),
                 assertNode("Assert 200", "200"));
 
-        ExecutionResult result = engine.execute(wf);
+        WorkflowException ex = assertThrows(WorkflowException.class, () -> engine.execute(wf));
 
-        assertFalse(result.isSuccess());
-        assertEquals(1, result.getStepCount());
-        assertTrue(result.getSnapshotAt(0).getError().contains("userId"), result.getSnapshotAt(0).getError());
-        assertTrue(result.getSnapshotAt(0).getError().contains("Undefined variable"));
+        assertTrue(ex.getMessage().contains("'Orders' uses {userId} before it is extracted"), ex.getMessage());
     }
 
     @Test
@@ -252,11 +249,11 @@ class RealWorkflowEngineTest {
         // Validation now rejects these before execution, naming the block.
         WorkflowException assertEx = assertThrows(WorkflowException.class,
                 () -> engine.execute(chain(assertNode("Assert", "200"))));
-        assertTrue(assertEx.getMessage().contains("Assert") && assertEx.getMessage().contains("upstream Request"));
+        assertTrue(assertEx.getMessage().contains("Assert") && assertEx.getMessage().contains("has no incoming wire"));
 
         WorkflowException extractEx = assertThrows(WorkflowException.class,
                 () -> engine.execute(chain(extractNode("Extract", "$.userId", "userId"))));
-        assertTrue(extractEx.getMessage().contains("Extract") && extractEx.getMessage().contains("upstream Request"));
+        assertTrue(extractEx.getMessage().contains("Extract") && extractEx.getMessage().contains("has no incoming wire"));
     }
 
     @Test

@@ -60,7 +60,7 @@ class SampleWorkflowIntegrationTest {
         Workflow workflow = WorkflowFactory.createSampleWorkflow();
 
         // Same pre-flight check the Run Workflow button performs.
-        List<String> problems = WorkflowValidator.validate(workflow);
+        List<ValidationError> problems = WorkflowValidator.validate(workflow);
         assertTrue(problems.isEmpty(), "Sample workflow failed validation: " + problems);
 
         List<ExecutionSnapshot> live = new ArrayList<>();
