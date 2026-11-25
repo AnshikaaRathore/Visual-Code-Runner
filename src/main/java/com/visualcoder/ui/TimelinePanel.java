@@ -1,6 +1,7 @@
 package com.visualcoder.ui;
 
 import com.visualcoder.model.ExecutionSnapshot;
+import atlantafx.base.theme.Styles;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
@@ -12,6 +13,9 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import org.kordamp.ikonli.Ikon;
+import org.kordamp.ikonli.feather.Feather;
+import org.kordamp.ikonli.javafx.FontIcon;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -28,7 +32,7 @@ public class TimelinePanel extends VBox {
 
     private final HBox stepsBox;
     private final ScrollPane scrollPane;
-    private final Label lblCurrentStepInfo;
+    private final HBox playerBar;
     private final Button btnFirst;
     private final Button btnPrev;
     private final Button btnNext;
@@ -48,45 +52,13 @@ public class TimelinePanel extends VBox {
 
     public TimelinePanel() {
         getStyleClass().add("timeline-container");
-        setPrefHeight(165);
-        setMinHeight(145);
-        setMaxHeight(190);
 
-        // Header with controls
-        HBox header = new HBox(12);
-        header.setAlignment(Pos.CENTER_LEFT);
-        header.getStyleClass().add("timeline-header");
-
-        Label title = new Label("Time travel");
-        title.getStyleClass().add("timeline-title");
-
-        lblCurrentStepInfo = new Label("Run the workflow to record steps");
-        lblCurrentStepInfo.getStyleClass().add("field-label");
-
-        Region spacer = new Region();
-        HBox.setHgrow(spacer, Priority.ALWAYS);
-
-        // Navigation controls
-        btnFirst = new Button("⏮");
-        btnFirst.getStyleClass().add("tool-btn");
-        btnFirst.setTooltip(new Tooltip("Jump to first step"));
-
-        btnPrev = new Button("◀ Prev");
-        btnPrev.getStyleClass().add("tool-btn");
-        btnPrev.setTooltip(new Tooltip("Step backward in time"));
-
-        btnNext = new Button("Next ▶");
-        btnNext.getStyleClass().add("tool-btn");
-        btnNext.setTooltip(new Tooltip("Step forward in time"));
-
-        btnLast = new Button("⏭");
-        btnLast.getStyleClass().add("tool-btn");
-        btnLast.setTooltip(new Tooltip("Jump to latest step"));
-
-        HBox navGroup = new HBox(4, btnFirst, btnPrev, btnNext, btnLast);
-        navGroup.setAlignment(Pos.CENTER);
-
-        updateNavigationButtons();
+        // Player controls. They live in a floating bar on the canvas (see getPlayerBar()), but
+        // are owned here so they stay bound to the same selectStep logic.
+        btnFirst = playerButton(Feather.SKIP_BACK, "Jump to first step");
+        btnPrev = playerButton(Feather.CHEVRON_LEFT, "Step backward in time");
+        btnNext = playerButton(Feather.CHEVRON_RIGHT, "Step forward in time");
+        btnLast = playerButton(Feather.SKIP_FORWARD, "Jump to latest step");
 
         btnFirst.setOnAction(e -> selectStep(0, true));
         btnPrev.setOnAction(e -> selectStep(selectedIndex - 1, true));
@@ -100,7 +72,7 @@ public class TimelinePanel extends VBox {
         slider.setMajorTickUnit(1);
         slider.setMinorTickCount(0);
         slider.setSnapToTicks(true);
-        slider.setShowTickMarks(true);
+        slider.setPrefWidth(220);
         slider.valueProperty().addListener((obs, oldVal, newVal) -> {
             if (syncing) return;
             int idx = (int) Math.round(newVal.doubleValue());
@@ -108,23 +80,23 @@ public class TimelinePanel extends VBox {
                 selectStep(idx, true);
             }
         });
-        HBox.setHgrow(slider, Priority.ALWAYS);
 
         lblStepCounter = new Label("Step 0 of 0");
-        lblStepCounter.setStyle("-fx-font-weight: bold;");
-        lblStepCounter.setMinWidth(80);
+        lblStepCounter.getStyleClass().add("player-label");
+        lblStepCounter.setMinWidth(78);
 
-        HBox sliderRow = new HBox(10, slider, lblStepCounter);
-        sliderRow.setAlignment(Pos.CENTER_LEFT);
-        sliderRow.setPadding(new Insets(2, 6, 0, 6));
+        playerBar = new HBox(4, btnFirst, btnPrev, slider, btnNext, btnLast, lblStepCounter);
+        playerBar.getStyleClass().add("player-bar");
+        playerBar.setAlignment(Pos.CENTER);
+        playerBar.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
+
+        updateNavigationButtons();
         syncSlider();
 
-        header.getChildren().addAll(title, lblCurrentStepInfo, spacer, navGroup);
-
-        // Steps Container
+        // Step cards
         stepsBox = new HBox(10);
         stepsBox.setAlignment(Pos.CENTER_LEFT);
-        stepsBox.setPadding(new Insets(4, 2, 8, 2));
+        stepsBox.setPadding(new Insets(10, 12, 10, 12));
 
         scrollPane = new ScrollPane(stepsBox);
         scrollPane.setFitToHeight(true);
@@ -133,9 +105,22 @@ public class TimelinePanel extends VBox {
         scrollPane.setStyle("-fx-background-color: transparent; -fx-background: transparent;");
         VBox.setVgrow(scrollPane, Priority.ALWAYS);
 
-        getChildren().addAll(header, sliderRow, scrollPane);
+        getChildren().add(scrollPane);
 
         showEmptyPlaceholder();
+    }
+
+    private static Button playerButton(Ikon icon, String tip) {
+        Button b = new Button();
+        b.setGraphic(new FontIcon(icon));
+        b.getStyleClass().addAll(Styles.BUTTON_ICON, Styles.FLAT);
+        b.setTooltip(new Tooltip(tip));
+        return b;
+    }
+
+    /** The floating time-travel bar, to be placed over the canvas by the window. */
+    public HBox getPlayerBar() {
+        return playerBar;
     }
 
     public void setSnapshots(List<ExecutionSnapshot> newSnapshots) {
@@ -193,15 +178,11 @@ public class TimelinePanel extends VBox {
         Label lblStep = new Label("Step " + snap.getStepNumber());
         lblStep.getStyleClass().add("timeline-step-num");
 
-        Label badgeType = new Label(snap.getBlockType() != null ? snap.getBlockType().getDisplayName() : "Step");
-        badgeType.getStyleClass().addAll("timeline-step-badge",
-                snap.getBlockType() != null ? "badge-" + snap.getBlockType().name().toLowerCase() : "");
-
         Label badgeStatus = new Label(snap.isSuccess() ? "Passed" : "Failed");
         badgeStatus.getStyleClass().addAll("timeline-step-badge",
                 snap.isSuccess() ? "badge-assert" : "badge-fail");
 
-        topRow.getChildren().addAll(lblStep, badgeType, badgeStatus);
+        topRow.getChildren().addAll(lblStep, badgeStatus);
 
         Label lblMsg = new Label(snap.getMessage());
         lblMsg.getStyleClass().add("timeline-step-name");
@@ -240,10 +221,6 @@ public class TimelinePanel extends VBox {
 
         ExecutionSnapshot selectedSnapshot = snapshots.get(selectedIndex);
 
-        lblCurrentStepInfo.setText(String.format("%s  |  Status: %s",
-                selectedSnapshot.getBlockType() != null ? selectedSnapshot.getBlockType().getDisplayName() : "Unknown",
-                selectedSnapshot.getStatus()));
-
         updateNavigationButtons();
         syncSlider();
 
@@ -257,6 +234,7 @@ public class TimelinePanel extends VBox {
         syncing = true;
         try {
             int count = snapshots.size();
+            playerBar.setDisable(count == 0); // dimmed until a run exists
             slider.setDisable(count == 0);
             slider.setMax(Math.max(0, count - 1));
             slider.setValue(Math.max(0, selectedIndex));
@@ -276,11 +254,10 @@ public class TimelinePanel extends VBox {
     }
 
     private void showEmptyPlaceholder() {
-        Label empty = new Label("Execute workflow to record time-travel debug steps");
+        Label empty = new Label("Run the workflow to record steps here.");
         empty.getStyleClass().add("field-label");
         empty.setStyle("-fx-padding: 10px;");
         stepsBox.getChildren().setAll(empty);
-        lblCurrentStepInfo.setText("No run history yet");
     }
 
     public void clearTimeline() {

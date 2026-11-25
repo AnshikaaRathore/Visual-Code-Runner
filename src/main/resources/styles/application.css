@@ -214,33 +214,57 @@
     -fx-border-style: segments(6, 4);
     -fx-border-width: 2px;
 }
+.node-card.success { -fx-border-width: 2px; }
+.node-card.failed { -fx-border-width: 2px; }
+.node-card.current-step { -fx-border-width: 3px; }
 .node-card.current-step { -fx-border-width: 2px; }
 
 .node-warning-icon { -fx-text-fill: #F85149; -fx-font-size: 14px; -fx-font-weight: bold; }
 
 .node-header {
-    -fx-padding: 8px 12px;
-    -fx-background-radius: 7px 7px 0 0;
-    -fx-alignment: CENTER_LEFT;
-    -fx-spacing: 8px;
-    -fx-background-color: #1C2128;
-    -fx-border-color: #30363D;
-    -fx-border-width: 0 0 1px 0;
+    -fx-padding: 0;
+    -fx-alignment: TOP_LEFT;
+    -fx-spacing: 10px;
 }
-.node-header-request { -fx-border-color: #4C8DFF; }
-.node-header-assert  { -fx-border-color: #3FB950; }
-.node-header-extract { -fx-border-color: #D29922; }
+
+.node-icon-tile {
+    -fx-background-radius: 8px;
+}
+.node-icon-tile .ikonli-font-icon { -fx-icon-size: 15px; }
+.tile-request { -fx-background-color: rgba(76,141,255,0.16); }
+.tile-request .ikonli-font-icon { -fx-icon-color: #4C8DFF; }
+.tile-assert { -fx-background-color: rgba(63,185,80,0.16); }
+.tile-assert .ikonli-font-icon { -fx-icon-color: #3FB950; }
+.tile-extract { -fx-background-color: rgba(210,153,34,0.16); }
+.tile-extract .ikonli-font-icon { -fx-icon-color: #D29922; }
 
 .node-title { -fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #E6EDF3; }
-
-.node-type-badge, .timeline-step-badge {
-    -fx-font-size: 10px;
-    -fx-padding: 1px 6px;
-    -fx-background-radius: 999px;
+.node-subtitle {
+    -fx-font-family: "JetBrains Mono", Consolas, "Courier New", monospace;
+    -fx-font-size: 11px;
+    -fx-text-fill: #8B949E;
 }
-.badge-request { -fx-background-color: #1C2128; -fx-text-fill: #4C8DFF; -fx-border-color: #4C8DFF; -fx-border-radius: 999px; }
-.badge-assert_status, .badge-assert { -fx-background-color: #1C2128; -fx-text-fill: #3FB950; -fx-border-color: #3FB950; -fx-border-radius: 999px; }
-.badge-extract_json, .badge-extract { -fx-background-color: #1C2128; -fx-text-fill: #D29922; -fx-border-color: #D29922; -fx-border-radius: 999px; }
+
+.node-stats {
+    -fx-background-color: #0D1117;
+    -fx-background-radius: 6px;
+    -fx-padding: 6px 8px;
+}
+
+.chip {
+    -fx-font-size: 10px;
+    -fx-font-weight: bold;
+    -fx-padding: 1px 7px;
+    -fx-background-radius: 999px;
+    -fx-background-color: #1C2128;
+    -fx-text-fill: #8B949E;
+    -fx-border-color: #30363D;
+    -fx-border-radius: 999px;
+}
+.chip-running { -fx-text-fill: #4C8DFF; -fx-border-color: #4C8DFF; }
+.chip-passed  { -fx-text-fill: #3FB950; -fx-border-color: #3FB950; }
+.chip-failed  { -fx-text-fill: #F85149; -fx-border-color: #F85149; }
+.chip-duration { -fx-font-family: "JetBrains Mono", Consolas, "Courier New", monospace; }
 
 .node-delete-btn {
     -fx-background-color: transparent;
@@ -250,8 +274,6 @@
     -fx-background-radius: 6px;
 }
 .node-delete-btn:hover { -fx-background-color: #1C2128; -fx-text-fill: #F85149; }
-
-.node-body { -fx-padding: 10px 12px; -fx-spacing: 6px; -fx-alignment: CENTER_LEFT; }
 
 .node-method-pill {
     -fx-font-size: 10px;
@@ -378,3 +400,36 @@
 }
 
 .badge-fail { -fx-background-color: #1C2128; -fx-text-fill: #F85149; -fx-border-color: #F85149; -fx-border-radius: 999px; }
+
+/* ---- Right panel sections ------------------------------------------------------ */
+.section-title { -fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #E6EDF3; }
+.section-divider .line { -fx-border-color: #30363D; -fx-border-width: 1px 0 0 0; }
+.kv-value {
+    -fx-font-family: "JetBrains Mono", Consolas, "Courier New", monospace;
+    -fx-font-size: 12px;
+    -fx-text-fill: #E6EDF3;
+}
+.kv-value.pass { -fx-text-fill: #3FB950; }
+.kv-value.fail { -fx-text-fill: #F85149; }
+
+/* ---- Floating canvas controls ---------------------------------------------------- */
+.float-panel, .player-bar {
+    -fx-background-color: #161B22;
+    -fx-background-radius: 10px;
+    -fx-border-color: #30363D;
+    -fx-border-radius: 10px;
+    -fx-padding: 3px;
+}
+.player-bar { -fx-padding: 3px 10px; -fx-spacing: 4px; }
+.player-label { -fx-text-fill: #E6EDF3; -fx-font-size: 12px; -fx-font-weight: bold; }
+.zoom-label { -fx-text-fill: #8B949E; -fx-font-size: 12px; -fx-padding: 6px 10px; }
+.canvas-empty-hint { -fx-text-fill: #8B949E; -fx-font-size: 14px; }
+.float-panel .ikonli-font-icon, .player-bar .ikonli-font-icon { -fx-icon-color: #E6EDF3; }
+.player-bar .button:disabled .ikonli-font-icon { -fx-icon-color: #8B949E; }
+
+/* ---- Output tab bar collapse ------------------------------------------------------ */
+.tab-pane.collapsed > .tab-content-area {
+    -fx-pref-height: 0;
+    -fx-max-height: 0;
+    visibility: hidden;
+}

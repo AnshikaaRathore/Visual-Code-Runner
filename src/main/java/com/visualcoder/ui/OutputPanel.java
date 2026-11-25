@@ -18,6 +18,12 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import javafx.scene.layout.StackPane;
+import atlantafx.base.theme.Styles;
+import javafx.scene.control.Button;
+import javafx.scene.control.Tooltip;
+import org.kordamp.ikonli.feather.Feather;
+import org.kordamp.ikonli.javafx.FontIcon;
 
 import java.text.SimpleDateFormat;
 import java.util.Date;
@@ -36,7 +42,9 @@ public class OutputPanel extends VBox {
     private final TableView<VariableRow> tableVariables;
     private final TextArea txtErrors;
 
-    private final Label lblInspectionMode;
+    private final Button btnCollapse;
+    private boolean collapsed;
+    private java.util.function.Consumer<Boolean> onCollapseChanged;
     private final Label lblHttpStatus;
 
     private static final ObjectMapper PRETTY_MAPPER = new ObjectMapper()
@@ -48,25 +56,8 @@ public class OutputPanel extends VBox {
         setPrefHeight(230);
         setMinHeight(180);
 
-        // Header bar with status badge
-        HBox headerBar = new HBox(10);
-        headerBar.setAlignment(Pos.CENTER_LEFT);
-        headerBar.setPadding(new Insets(6, 14, 4, 14));
-        headerBar.getStyleClass().add("output-header");
-
-        Label lblTitle = new Label("Output");
-        lblTitle.getStyleClass().add("output-title");
-
-        lblInspectionMode = new Label("Live");
-        lblInspectionMode.getStyleClass().add("app-badge");
-
-        Region spacer = new Region();
-        HBox.setHgrow(spacer, Priority.ALWAYS);
-
-        lblHttpStatus = new Label("Status: --");
+        lblHttpStatus = new Label("");
         lblHttpStatus.getStyleClass().add("output-status");
-
-        headerBar.getChildren().addAll(lblTitle, lblInspectionMode, spacer, lblHttpStatus);
 
         tabPane = new TabPane();
         tabPane.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
@@ -107,7 +98,24 @@ public class OutputPanel extends VBox {
 
         tabPane.getTabs().addAll(tabConsole, tabResponse, tabRequest, tabVariables, tabErrors);
 
-        getChildren().addAll(headerBar, tabPane);
+        // Collapse button and step status sit at the right end of the single tab bar.
+        btnCollapse = new Button();
+        btnCollapse.setGraphic(new FontIcon(Feather.CHEVRON_DOWN));
+        btnCollapse.getStyleClass().addAll(Styles.BUTTON_ICON, Styles.FLAT);
+        btnCollapse.setTooltip(new Tooltip("Collapse the panel"));
+        btnCollapse.setOnAction(e -> setCollapsed(!collapsed));
+
+        HBox tabCorner = new HBox(8, lblHttpStatus, btnCollapse);
+        tabCorner.setAlignment(Pos.CENTER_RIGHT);
+        tabCorner.setPickOnBounds(false);
+        tabCorner.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
+
+        StackPane stack = new StackPane(tabPane, tabCorner);
+        StackPane.setAlignment(tabCorner, Pos.TOP_RIGHT);
+        StackPane.setMargin(tabCorner, new Insets(2, 8, 0, 0));
+        VBox.setVgrow(stack, Priority.ALWAYS);
+
+        getChildren().add(stack);
     }
 
     private TableView<VariableRow> createVariablesTable() {
@@ -137,9 +145,34 @@ public class OutputPanel extends VBox {
         txtConsole.appendText(String.format("[%s] %s\n", timestamp, message));
     }
 
-    private void setBadgeState(String state) {
-        lblInspectionMode.getStyleClass().removeAll("live", "fail");
-        lblInspectionMode.getStyleClass().add(state);
+    /** Adds the step-card timeline as the first tab of the single tab bar. */
+    public void addTimelineTab(javafx.scene.Node content) {
+        Tab tab = new Tab("Timeline", content);
+        tabPane.getTabs().add(0, tab);
+        tabPane.getSelectionModel().select(tab);
+    }
+
+    public boolean isCollapsed() {
+        return collapsed;
+    }
+
+    /** Hides the tab content and keeps only the tab bar visible. */
+    public void setCollapsed(boolean collapse) {
+        collapsed = collapse;
+        tabPane.getStyleClass().remove("collapsed");
+        if (collapse) {
+            tabPane.getStyleClass().add("collapsed");
+        }
+        setMinHeight(collapse ? 40 : 180);
+        btnCollapse.setGraphic(new FontIcon(collapse ? Feather.CHEVRON_UP : Feather.CHEVRON_DOWN));
+        btnCollapse.getTooltip().setText(collapse ? "Expand the panel" : "Collapse the panel");
+        if (onCollapseChanged != null) {
+            onCollapseChanged.accept(collapse);
+        }
+    }
+
+    public void setOnCollapseChanged(java.util.function.Consumer<Boolean> handler) {
+        this.onCollapseChanged = handler;
     }
 
     private void setStatusState(boolean pass) {
@@ -154,8 +187,6 @@ public class OutputPanel extends VBox {
     public void displaySnapshot(ExecutionSnapshot snapshot) {
         if (snapshot == null) return;
 
-        lblInspectionMode.setText(String.format("Step %d snapshot", snapshot.getStepNumber()));
-        setBadgeState("live");
 
         // Status
         if (snapshot.getHttpStatus() != null) {
@@ -220,8 +251,6 @@ public class OutputPanel extends VBox {
             sb.append("\n  - ").append(problem);
         }
         txtErrors.setText(sb.toString());
-        lblInspectionMode.setText("Validation errors");
-        setBadgeState("fail");
         lblHttpStatus.setText("Status: not executed");
         setStatusState(false);
         selectTab(tabPane.getTabs().size() - 1); // Errors tab

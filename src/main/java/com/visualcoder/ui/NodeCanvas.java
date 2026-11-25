@@ -82,6 +82,9 @@ public class NodeCanvas extends ScrollPane {
     private double panStartX;
     private double panStartY;
 
+    /** Number of blocks currently on the canvas (drives the empty-state hint and the inspector). */
+    private final javafx.beans.property.IntegerProperty nodeCount = new javafx.beans.property.SimpleIntegerProperty(0);
+
     private Consumer<WorkflowNode> onNodeSelected;
     private Runnable onWorkflowModified;
 
@@ -243,7 +246,10 @@ public class NodeCanvas extends ScrollPane {
         this.workflow = workflow;
         clearCanvas();
 
-        if (workflow == null) return;
+        if (workflow == null) {
+            updateNodeCount();
+            return;
+        }
 
         // Render nodes
         for (WorkflowNode node : workflow.getNodes()) {
@@ -255,6 +261,15 @@ public class NodeCanvas extends ScrollPane {
             renderConnectionWire(conn);
         }
         revalidate();
+        updateNodeCount();
+    }
+
+    public javafx.beans.property.ReadOnlyIntegerProperty nodeCountProperty() {
+        return nodeCount;
+    }
+
+    private void updateNodeCount() {
+        nodeCount.set(nodeViews.size());
     }
 
     public WorkflowNode addNode(BlockType type, double x, double y) {
@@ -265,6 +280,7 @@ public class NodeCanvas extends ScrollPane {
         workflow.addNode(node);
         NodeView view = renderNodeView(node);
         selectNode(view);
+        updateNodeCount();
         notifyWorkflowModified();
         return node;
     }
@@ -319,6 +335,7 @@ public class NodeCanvas extends ScrollPane {
             clearSelection();
         }
 
+        updateNodeCount();
         notifyWorkflowModified();
     }
 
@@ -570,6 +587,7 @@ public class NodeCanvas extends ScrollPane {
         wireLayer.getChildren().clear();
         nodeViews.clear();
         connectionCurves.clear();
+        updateNodeCount();
     }
 
     public void highlightExecutingNode(String nodeId, String status) {
@@ -594,6 +612,7 @@ public class NodeCanvas extends ScrollPane {
             NodeView view = nodeViews.get(snap.getNodeId());
             if (view != null) {
                 view.setExecutionStatus(snap.getStatus());
+                view.setDuration(snap.getDurationMs());
             }
         }
         if (last >= 0) {

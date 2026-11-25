@@ -21,6 +21,7 @@ import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
+import javafx.scene.control.Label;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import org.kordamp.ikonli.feather.Feather;
@@ -74,6 +75,8 @@ public class MainWindow extends BorderPane {
 
         // 2. Central Workflow Canvas
         nodeCanvas = new NodeCanvas();
+        timelinePanel = new TimelinePanel();
+        outputPanel = new OutputPanel();
 
         // 3. Left Palette
         blockPalette = new BlockPalette();
@@ -88,18 +91,27 @@ public class MainWindow extends BorderPane {
         centerSplit.setDividerPositions(0.76);
         SplitPane.setResizableWithParent(inspectorPanel, false);
 
-        // 5. Bottom Panels: Timeline & Output
-        timelinePanel = new TimelinePanel();
-        outputPanel = new OutputPanel();
-
-        VBox bottomContainer = new VBox(0, timelinePanel, outputPanel);
-        VBox.setVgrow(outputPanel, Priority.ALWAYS);
+        // 5. Bottom panel: one tab bar (Timeline, Console, Response, Request, Variables, Errors)
+        outputPanel.addTimelineTab(timelinePanel);
+        inspectorPanel.setWorkflowSupplier(nodeCanvas::getWorkflow);
 
         // Vertical Split: Center Editor | Bottom Panels
         SplitPane verticalSplit = new SplitPane();
         verticalSplit.setOrientation(Orientation.VERTICAL);
-        verticalSplit.getItems().addAll(centerSplit, bottomContainer);
+        verticalSplit.getItems().addAll(centerSplit, outputPanel);
         verticalSplit.setDividerPositions(0.68);
+        SplitPane.setResizableWithParent(outputPanel, false);
+
+        // Collapse button: keep only the tab bar visible, restore the divider on expand.
+        final double[] savedDivider = {0.68};
+        outputPanel.setOnCollapseChanged(collapsed -> {
+            if (collapsed) {
+                savedDivider[0] = verticalSplit.getDividerPositions()[0];
+                verticalSplit.setDividerPositions(1.0);
+            } else {
+                verticalSplit.setDividerPositions(savedDivider[0]);
+            }
+        });
 
         setLeft(blockPalette);
         setCenter(verticalSplit);
@@ -152,6 +164,9 @@ public class MainWindow extends BorderPane {
             nodeCanvas.addNode(type, spawnX, spawnY);
         });
 
+        // Block count changes refresh the "Workflow" summary
+        nodeCanvas.nodeCountProperty().addListener((obs, oldVal, newVal) -> inspectorPanel.refresh());
+
         // Canvas selection -> Inspector
         nodeCanvas.setOnNodeSelected(node -> inspectorPanel.inspectNode(node));
 
@@ -170,6 +185,7 @@ public class MainWindow extends BorderPane {
         timelinePanel.setOnSnapshotSelected((snapshot, byUser) -> {
             if (snapshot != null) {
                 outputPanel.displaySnapshot(snapshot);
+                inspectorPanel.setRun(timelinePanel.getSnapshots(), timelinePanel.getSelectedIndex());
                 // Rewind: neutral everywhere, then statuses of steps 1..N only.
                 nodeCanvas.showStep(timelinePanel.getSnapshots(), timelinePanel.getSelectedIndex());
                 nodeCanvas.selectNodeById(snapshot.getNodeId());
@@ -181,47 +197,69 @@ public class MainWindow extends BorderPane {
         });
     }
 
+    private void clearTimeline() {
+        timelinePanel.clearTimeline();
+        inspectorPanel.setRun(java.util.List.of(), -1);
+    }
+
     /** Run-state change for the whole window: top bar plus the rail's file actions. */
     private void setRunningState(boolean running) {
         toolbar.setRunning(running);
         blockPalette.setFileActionsDisabled(running);
     }
 
-    /** Canvas with a small zoom control floating in its bottom-right corner. */
+    /**
+     * Canvas with floating controls: zoom in/out/fit at the bottom-right, the zoom percentage
+     * at the bottom-left, the time-travel player at the bottom-centre, and an empty-state hint.
+     */
     private StackPane createCanvasWithZoomOverlay() {
-        Button zoomOut = new Button();
-        zoomOut.setGraphic(new FontIcon(Feather.ZOOM_OUT));
-        zoomOut.setTooltip(new Tooltip("Zoom out"));
-        zoomOut.setOnAction(e -> nodeCanvas.zoomOut());
-
-        Button zoomReset = new Button("100%");
-        zoomReset.setTooltip(new Tooltip("Reset zoom to 100%"));
-        zoomReset.setOnAction(e -> nodeCanvas.resetZoom());
-        nodeCanvas.zoomLevelProperty().addListener((obs, oldVal, newVal) ->
-                zoomReset.setText(Math.round(newVal.doubleValue() * 100) + "%"));
-
-        Button zoomIn = new Button();
-        zoomIn.setGraphic(new FontIcon(Feather.ZOOM_IN));
-        zoomIn.setTooltip(new Tooltip("Zoom in"));
+        Button zoomIn = overlayButton(Feather.ZOOM_IN, "Zoom in");
         zoomIn.setOnAction(e -> nodeCanvas.zoomIn());
+        Button zoomOut = overlayButton(Feather.ZOOM_OUT, "Zoom out");
+        zoomOut.setOnAction(e -> nodeCanvas.zoomOut());
+        Button zoomFit = overlayButton(Feather.MAXIMIZE, "Fit: reset zoom to 100%");
+        zoomFit.setOnAction(e -> nodeCanvas.resetZoom());
 
-        for (Button b : new Button[]{zoomOut, zoomReset, zoomIn}) {
-            b.getStyleClass().add(Styles.FLAT);
-        }
-        HBox zoomBox = new HBox(2, zoomOut, zoomReset, zoomIn);
-        zoomBox.getStyleClass().add("zoom-overlay");
+        VBox zoomBox = new VBox(2, zoomIn, zoomOut, zoomFit);
+        zoomBox.getStyleClass().add("float-panel");
         zoomBox.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
 
-        StackPane stack = new StackPane(nodeCanvas, zoomBox);
+        Label zoomLabel = new Label("100%");
+        zoomLabel.getStyleClass().addAll("float-panel", "zoom-label");
+        zoomLabel.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
+        nodeCanvas.zoomLevelProperty().addListener((obs, oldVal, newVal) ->
+                zoomLabel.setText(Math.round(newVal.doubleValue() * 100) + "%"));
+
+        Label emptyHint = new Label("Add a block from the left, or load the sample");
+        emptyHint.getStyleClass().add("canvas-empty-hint");
+        emptyHint.setMouseTransparent(true);
+        emptyHint.visibleProperty().bind(nodeCanvas.nodeCountProperty().isEqualTo(0));
+
+        HBox player = timelinePanel.getPlayerBar();
+
+        StackPane stack = new StackPane(nodeCanvas, emptyHint, zoomBox, zoomLabel, player);
+        StackPane.setAlignment(emptyHint, Pos.CENTER);
         StackPane.setAlignment(zoomBox, Pos.BOTTOM_RIGHT);
-        StackPane.setMargin(zoomBox, new Insets(0, 24, 16, 0));
+        StackPane.setMargin(zoomBox, new Insets(0, 20, 16, 0));
+        StackPane.setAlignment(zoomLabel, Pos.BOTTOM_LEFT);
+        StackPane.setMargin(zoomLabel, new Insets(0, 0, 16, 16));
+        StackPane.setAlignment(player, Pos.BOTTOM_CENTER);
+        StackPane.setMargin(player, new Insets(0, 0, 16, 0));
         return stack;
+    }
+
+    private static Button overlayButton(org.kordamp.ikonli.Ikon icon, String tip) {
+        Button b = new Button();
+        b.setGraphic(new FontIcon(icon));
+        b.getStyleClass().addAll(Styles.BUTTON_ICON, Styles.FLAT);
+        b.setTooltip(new Tooltip(tip));
+        return b;
     }
 
     private void newWorkflow() {
         Workflow empty = new Workflow();
         nodeCanvas.loadWorkflow(empty);
-        timelinePanel.clearTimeline();
+        clearTimeline();
         outputPanel.clearConsole();
         outputPanel.log("Created new empty workflow.");
         toolbar.setStatus("New Workflow Ready", null);
@@ -231,7 +269,7 @@ public class MainWindow extends BorderPane {
     private void loadSampleWorkflow() {
         Workflow sample = WorkflowFactory.createSampleWorkflow();
         nodeCanvas.loadWorkflow(sample);
-        timelinePanel.clearTimeline();
+        clearTimeline();
         outputPanel.clearConsole();
         outputPanel.log("Loaded Demo Workflow: 5 steps (Login -> Assert -> Extract -> Orders -> Assert).");
         outputPanel.log("Click the Run Workflow button to execute it with the real engine against the bundled Local Test API.");
@@ -244,7 +282,7 @@ public class MainWindow extends BorderPane {
         if (nodeCanvas.getWorkflow() != null) {
             nodeCanvas.getWorkflow().clear();
         }
-        timelinePanel.clearTimeline();
+        clearTimeline();
         outputPanel.clearConsole();
         outputPanel.log("Workflow cleared.");
         toolbar.setStatus("Cleared", null);
@@ -285,7 +323,7 @@ public class MainWindow extends BorderPane {
             try {
                 Workflow loaded = WorkflowFactory.loadFromFile(file);
                 nodeCanvas.loadWorkflow(loaded);
-                timelinePanel.clearTimeline();
+                clearTimeline();
                 outputPanel.clearConsole();
                 outputPanel.log("Successfully opened workflow from " + file.getAbsolutePath());
                 toolbar.setStatus("Loaded: " + file.getName(), "success");
@@ -306,7 +344,7 @@ public class MainWindow extends BorderPane {
 
         // Reset before validation so a blocked run never leaves the previous run's colors behind.
         nodeCanvas.resetAllNodeStatuses();
-        timelinePanel.clearTimeline();
+        clearTimeline();
 
         boolean useMock = toolbar.isMockEngineSelected();
         final WorkflowEngine engine = useMock ? mockEngine : realEngine;
@@ -395,6 +433,7 @@ public class MainWindow extends BorderPane {
 
             // Make the full immutable history available and land on the last step.
             timelinePanel.setSnapshots(result.getSnapshots());
+            inspectorPanel.setRunSummary(result.isSuccess(), result.getDuration());
         });
 
         runningExecutionTask.setOnFailed(event -> {

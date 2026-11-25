@@ -19,6 +19,8 @@ public final class ExecutionSnapshot {
     private final String status;
     private final String message;
     private final Integer httpStatus;
+    /** Time the block took, when known (HTTP requests); null otherwise. */
+    private final Long durationMs;
     private final String requestInfo;
     private final String responseBody;
     private final Map<String, Object> variables;
@@ -37,7 +39,8 @@ public final class ExecutionSnapshot {
             @JsonProperty("responseBody") String responseBody,
             @JsonProperty("variables") Map<String, Object> variables,
             @JsonProperty("timestamp") long timestamp,
-            @JsonProperty("error") String error) {
+            @JsonProperty("error") String error,
+            @JsonProperty("durationMs") Long durationMs) {
         this.stepNumber = stepNumber;
         this.nodeId = nodeId;
         this.blockType = blockType;
@@ -49,6 +52,7 @@ public final class ExecutionSnapshot {
         this.variables = variables != null ? Collections.unmodifiableMap(deepCopyMap(variables)) : Collections.emptyMap();
         this.timestamp = timestamp > 0 ? timestamp : System.currentTimeMillis();
         this.error = error;
+        this.durationMs = durationMs;
     }
 
     private static Map<String, Object> deepCopyMap(Map<String, Object> original) {
@@ -77,6 +81,10 @@ public final class ExecutionSnapshot {
 
     public String getMessage() {
         return message;
+    }
+
+    public Long getDurationMs() {
+        return durationMs;
     }
 
     public Integer getHttpStatus() {
@@ -123,6 +131,7 @@ public final class ExecutionSnapshot {
         private Map<String, Object> variables = new LinkedHashMap<>();
         private long timestamp = System.currentTimeMillis();
         private String error;
+        private Long durationMs;
 
         public Builder stepNumber(int stepNumber) {
             this.stepNumber = stepNumber;
@@ -179,6 +188,11 @@ public final class ExecutionSnapshot {
             return this;
         }
 
+        public Builder durationMs(Long durationMs) {
+            this.durationMs = durationMs;
+            return this;
+        }
+
         public ExecutionSnapshot build() {
             return new ExecutionSnapshot(
                     stepNumber,
@@ -191,7 +205,8 @@ public final class ExecutionSnapshot {
                     responseBody,
                     variables,
                     timestamp,
-                    error
+                    error,
+                    durationMs
             );
         }
     }

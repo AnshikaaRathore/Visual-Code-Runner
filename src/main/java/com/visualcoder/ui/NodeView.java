@@ -3,6 +3,7 @@ package com.visualcoder.ui;
 import com.visualcoder.model.BlockType;
 import com.visualcoder.model.WorkflowNode;
 import javafx.beans.InvalidationListener;
+import javafx.geometry.Insets;
 import javafx.geometry.Point2D;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
@@ -18,6 +19,10 @@ import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.shape.Circle;
 
+import org.kordamp.ikonli.Ikon;
+import org.kordamp.ikonli.feather.Feather;
+import org.kordamp.ikonli.javafx.FontIcon;
+
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
@@ -31,11 +36,11 @@ public class NodeView extends StackPane {
     private final Circle inputPort;
     private final Circle outputPort;
     private final Label lblTitle;
-    private final Label lblType;
-    private final Label lblStatusIcon;
+    private final Label lblSubtitle;
+    private final Label lblStatusChip;
+    private final Label lblDuration;
     private final Label lblWarning;
     private final Tooltip warningTooltip = new Tooltip();
-    private final VBox bodyContent;
 
     private Consumer<NodeView> onSelected;
     private Consumer<NodeView> onDeleted;
@@ -63,25 +68,36 @@ public class NodeView extends StackPane {
         setLayoutY(node.getY());
 
         // Card Container
-        VBox cardContainer = new VBox();
+        VBox cardContainer = new VBox(8);
         cardContainer.setAlignment(Pos.TOP_LEFT);
+        cardContainer.setPadding(new Insets(10, 10, 10, 10));
 
-        // Header
-        HBox header = new HBox(8);
+        // Header: icon tile, title + subtitle, warning and delete
+        HBox header = new HBox(10);
         header.setAlignment(Pos.CENTER_LEFT);
         header.getStyleClass().add("node-header");
 
-        lblStatusIcon = new Label("●");
-        lblStatusIcon.setStyle("-fx-text-fill: #8B949E; -fx-font-size: 10px;");
+        FontIcon tileIcon = new FontIcon(iconFor(node.getType()));
+        StackPane iconTile = new StackPane(tileIcon);
+        iconTile.getStyleClass().addAll("node-icon-tile", tileClassFor(node.getType()));
+        iconTile.setMinSize(28, 28);
+        iconTile.setPrefSize(28, 28);
+        iconTile.setMaxSize(28, 28);
 
         lblTitle = new Label(node.getName());
         lblTitle.getStyleClass().add("node-title");
 
-        lblType = new Label("");
-        lblType.getStyleClass().add("node-type-badge");
+        lblSubtitle = new Label();
+        lblSubtitle.getStyleClass().add("node-subtitle");
+        lblSubtitle.setWrapText(true);
+        lblSubtitle.setMaxWidth(150);
+
+        VBox titles = new VBox(1, lblTitle, lblSubtitle);
+        HBox.setHgrow(titles, Priority.ALWAYS);
 
         Button btnDelete = new Button("✕");
         btnDelete.getStyleClass().add("node-delete-btn");
+        btnDelete.setTooltip(new Tooltip("Delete this block"));
         btnDelete.setOnAction(e -> {
             e.consume();
             if (onDeleted != null) {
@@ -89,7 +105,7 @@ public class NodeView extends StackPane {
             }
         });
 
-        lblWarning = new Label("\u26A0");
+        lblWarning = new Label("⚠");
         lblWarning.getStyleClass().add("node-warning-icon");
         lblWarning.setTooltip(warningTooltip);
         warningTooltip.setWrapText(true);
@@ -97,31 +113,36 @@ public class NodeView extends StackPane {
         lblWarning.setVisible(false);
         lblWarning.setManaged(false);
 
-        Region headerSpacer = new Region();
-        HBox.setHgrow(headerSpacer, Priority.ALWAYS);
+        header.getChildren().addAll(iconTile, titles, lblWarning, btnDelete);
+        header.setAlignment(Pos.TOP_LEFT);
 
-        header.getChildren().addAll(lblStatusIcon, lblTitle, headerSpacer, lblWarning, lblType, btnDelete);
+        // Inner darker box with the status and duration chips
+        lblStatusChip = new Label("IDLE");
+        lblStatusChip.getStyleClass().addAll("chip", "chip-idle");
 
-        // Header type styling
-        applyTypeStyling(header, lblType);
+        lblDuration = new Label();
+        lblDuration.getStyleClass().addAll("chip", "chip-duration");
+        lblDuration.setVisible(false);
+        lblDuration.setManaged(false);
 
-        // Body
-        bodyContent = new VBox(6);
-        bodyContent.getStyleClass().add("node-body");
+        HBox statsBox = new HBox(6, lblStatusChip, lblDuration);
+        statsBox.getStyleClass().add("node-stats");
+        statsBox.setAlignment(Pos.CENTER_LEFT);
+
         refreshBodyContent();
 
-        cardContainer.getChildren().addAll(header, bodyContent);
+        cardContainer.getChildren().addAll(header, statsBox);
 
-        // Input & Output Ports
-        inputPort = new Circle(6);
+        // Input & Output Ports (10px circles)
+        inputPort = new Circle(5);
         inputPort.getStyleClass().add("port-circle");
         StackPane.setAlignment(inputPort, Pos.CENTER_LEFT);
-        inputPort.setTranslateX(-6);
+        inputPort.setTranslateX(-5);
 
-        outputPort = new Circle(6);
+        outputPort = new Circle(5);
         outputPort.getStyleClass().add("port-circle");
         StackPane.setAlignment(outputPort, Pos.CENTER_RIGHT);
-        outputPort.setTranslateX(6);
+        outputPort.setTranslateX(5);
 
         setupPortInteractions();
         setupNodeDragging();
@@ -131,75 +152,49 @@ public class NodeView extends StackPane {
         setupGeometryListeners();
     }
 
-    private void applyTypeStyling(HBox header, Label typeLabel) {
-        if (node.getType() == null) return;
+    private static Ikon iconFor(BlockType type) {
+        if (type == null) return Feather.BOX;
+        return switch (type) {
+            case REQUEST -> Feather.SEND;
+            case ASSERT_STATUS -> Feather.CHECK_CIRCLE;
+            case EXTRACT_JSON -> Feather.DOWNLOAD;
+        };
+    }
+
+    private static String tileClassFor(BlockType type) {
+        if (type == null) return "tile-request";
+        return switch (type) {
+            case REQUEST -> "tile-request";
+            case ASSERT_STATUS -> "tile-assert";
+            case EXTRACT_JSON -> "tile-extract";
+        };
+    }
+
+    /** Re-reads the block's configuration into the title and the muted subtitle. */
+    public void refreshBodyContent() {
+        lblTitle.setText(node.getName());
+        if (node.getType() == null) {
+            lblSubtitle.setText("");
+            return;
+        }
         switch (node.getType()) {
-            case REQUEST -> {
-                header.getStyleClass().add("node-header-request");
-                typeLabel.getStyleClass().add("badge-request");
-                typeLabel.setText("Request");
-            }
-            case ASSERT_STATUS -> {
-                header.getStyleClass().add("node-header-assert");
-                typeLabel.getStyleClass().add("badge-assert");
-                typeLabel.setText("Check");
-            }
-            case EXTRACT_JSON -> {
-                header.getStyleClass().add("node-header-extract");
-                typeLabel.getStyleClass().add("badge-extract");
-                typeLabel.setText("Grab");
-            }
+            case REQUEST -> lblSubtitle.setText(
+                    node.getConfigValue("method", "GET").toUpperCase() + " "
+                            + node.getConfigValue("url", "/"));
+            case ASSERT_STATUS -> lblSubtitle.setText(
+                    "Status should be " + node.getConfigValue("expectedStatus", "200"));
+            case EXTRACT_JSON -> lblSubtitle.setText(
+                    node.getConfigValue("jsonPath", "id") + " → {"
+                            + node.getConfigValue("variableName", "id") + "}");
         }
     }
 
-    public void refreshBodyContent() {
-        bodyContent.getChildren().clear();
-        lblTitle.setText(node.getName());
-
-        if (node.getType() == null) return;
-
-        switch (node.getType()) {
-            case REQUEST -> {
-                HBox methodRow = new HBox(6);
-                methodRow.setAlignment(Pos.CENTER_LEFT);
-
-                String method = node.getConfigValue("method", "GET").toUpperCase();
-                Label pill = new Label(method);
-                pill.getStyleClass().addAll("node-method-pill", "method-" + method.toLowerCase());
-
-                String url = node.getConfigValue("url", "https://api.example.com");
-                Label lblUrl = new Label(url);
-                lblUrl.getStyleClass().add("node-content-text");
-                lblUrl.setMaxWidth(170);
-                lblUrl.setWrapText(true);
-
-                methodRow.getChildren().addAll(pill, lblUrl);
-                bodyContent.getChildren().add(methodRow);
-            }
-            case ASSERT_STATUS -> {
-                String expected = node.getConfigValue("expectedStatus", "200");
-                Label lblAssert = new Label("Status should be " + expected);
-                lblAssert.getStyleClass().add("node-content-text");
-
-                String desc = node.getConfigValue("description", "Check the response status");
-                Label lblDesc = new Label(desc);
-                lblDesc.getStyleClass().add("node-content-subtext");
-
-                bodyContent.getChildren().addAll(lblAssert, lblDesc);
-            }
-            case EXTRACT_JSON -> {
-                String path = node.getConfigValue("jsonPath", "id");
-                String var = node.getConfigValue("variableName", "id");
-
-                Label lblExtract = new Label("Grab " + path + " → {" + var + "}");
-                lblExtract.getStyleClass().add("node-content-text");
-
-                Label lblDesc = new Label("Remembered for later blocks");
-                lblDesc.getStyleClass().add("node-content-subtext");
-
-                bodyContent.getChildren().addAll(lblExtract, lblDesc);
-            }
-        }
+    /** Shows the step duration chip, or hides it when unknown. */
+    public void setDuration(Long durationMs) {
+        boolean known = durationMs != null;
+        lblDuration.setVisible(known);
+        lblDuration.setManaged(known);
+        lblDuration.setText(known ? durationMs + " ms" : "");
     }
 
     private void setupNodeDragging() {
@@ -382,26 +377,28 @@ public class NodeView extends StackPane {
 
     public void setExecutionStatus(String status) {
         getStyleClass().removeAll("running", "success", "failed");
+        lblStatusChip.getStyleClass().removeAll("chip-idle", "chip-running", "chip-passed", "chip-failed");
         if ("RUNNING".equalsIgnoreCase(status)) {
             getStyleClass().add("running");
-            lblStatusIcon.setText("●");
-            lblStatusIcon.setStyle("-fx-text-fill: #4C8DFF; -fx-font-size: 10px;");
+            lblStatusChip.setText("RUNNING");
+            lblStatusChip.getStyleClass().add("chip-running");
         } else if ("SUCCESS".equalsIgnoreCase(status)) {
             getStyleClass().add("success");
-            lblStatusIcon.setText("✓");
-            lblStatusIcon.setStyle("-fx-text-fill: #3FB950; -fx-font-size: 11px; -fx-font-weight: bold;");
+            lblStatusChip.setText("PASSED");
+            lblStatusChip.getStyleClass().add("chip-passed");
         } else if ("FAILED".equalsIgnoreCase(status)) {
             getStyleClass().add("failed");
-            lblStatusIcon.setText("✕");
-            lblStatusIcon.setStyle("-fx-text-fill: #F85149; -fx-font-size: 11px; -fx-font-weight: bold;");
+            lblStatusChip.setText("FAILED");
+            lblStatusChip.getStyleClass().add("chip-failed");
         } else {
-            lblStatusIcon.setText("●");
-            lblStatusIcon.setStyle("-fx-text-fill: #8B949E; -fx-font-size: 10px;");
+            lblStatusChip.setText("IDLE");
+            lblStatusChip.getStyleClass().add("chip-idle");
         }
     }
 
     public void resetExecutionStatus() {
         setExecutionStatus(null);
+        setDuration(null);
         setCurrentStep(false);
     }
 

@@ -1,6 +1,7 @@
 package com.visualcoder.ui;
 
 import com.visualcoder.model.BlockType;
+import com.visualcoder.model.ExecutionSnapshot;
 import com.visualcoder.model.WorkflowNode;
 import javafx.collections.FXCollections;
 import javafx.geometry.Insets;
@@ -24,8 +25,12 @@ import java.util.function.Consumer;
 public class InspectorPanel extends VBox {
 
     private final VBox formContainer;
-    private final Label lblPanelTitle;
-    private final Label lblPanelSubtitle;
+    /** Supplies the current workflow for the "Workflow" summary. */
+    private java.util.function.Supplier<com.visualcoder.model.Workflow> workflowSupplier = () -> null;
+    private java.util.List<ExecutionSnapshot> runSnapshots = java.util.List.of();
+    private int runIndex = -1;
+    private Boolean runSuccess;
+    private Long runDurationMs;
     private WorkflowNode currentNode;
     private Consumer<WorkflowNode> onNodeModified;
 
@@ -56,18 +61,6 @@ public class InspectorPanel extends VBox {
         setPrefWidth(340);
         setMinWidth(280);
 
-        // Header
-        VBox headerBox = new VBox(2);
-        headerBox.getStyleClass().add("panel-header");
-
-        lblPanelTitle = new Label("Block details");
-        lblPanelTitle.getStyleClass().add("panel-header-title");
-
-        lblPanelSubtitle = new Label("Click a block on the canvas to change its settings");
-        lblPanelSubtitle.getStyleClass().add("panel-header-subtitle");
-
-        headerBox.getChildren().addAll(lblPanelTitle, lblPanelSubtitle);
-
         // Form Container
         formContainer = new VBox(12);
         formContainer.setPadding(new Insets(14, 16, 20, 16));
@@ -84,7 +77,7 @@ public class InspectorPanel extends VBox {
         scroll.setStyle("-fx-background-color: transparent; -fx-background: transparent;");
         VBox.setVgrow(scroll, Priority.ALWAYS);
 
-        getChildren().addAll(headerBox, scroll);
+        getChildren().add(scroll);
 
         showEmptyState();
     }
@@ -174,10 +167,8 @@ public class InspectorPanel extends VBox {
 
         updatingFields = true;
 
-        lblPanelTitle.setText(node.getType().getDisplayName());
-        lblPanelSubtitle.setText("Change the settings for this block");
-
         formContainer.getChildren().clear();
+        formContainer.getChildren().add(sectionHeader("Block details"));
 
         // Common Name field
         txtName.setText(node.getName());
@@ -190,6 +181,11 @@ public class InspectorPanel extends VBox {
             case REQUEST -> buildRequestForm(node);
             case ASSERT_STATUS -> buildAssertForm(node);
             case EXTRACT_JSON -> buildExtractForm(node);
+        }
+
+        if (!runSnapshots.isEmpty()) {
+            formContainer.getChildren().addAll(sectionDivider(), sectionHeader("This step"));
+            buildStepRows(node);
         }
 
         updatingFields = false;
@@ -271,29 +267,138 @@ public class InspectorPanel extends VBox {
 
     private void showEmptyState() {
         this.currentNode = null;
-        lblPanelTitle.setText("Block details");
-        lblPanelSubtitle.setText("No block selected");
-
         formContainer.getChildren().clear();
+        formContainer.getChildren().add(sectionHeader("Workflow"));
 
-        VBox emptyBox = new VBox(10);
-        emptyBox.setAlignment(Pos.CENTER);
-        emptyBox.setPadding(new Insets(40, 20, 20, 20));
+        com.visualcoder.model.Workflow wf = workflowSupplier.get();
+        int blocks = wf != null ? wf.getNodes().size() : 0;
+        formContainer.getChildren().add(keyValueRow("Blocks", String.valueOf(blocks), null));
 
-        org.kordamp.ikonli.javafx.FontIcon emptyIcon = new org.kordamp.ikonli.javafx.FontIcon(org.kordamp.ikonli.feather.Feather.MOUSE_POINTER);
-        emptyIcon.setIconSize(28);
+        String lastRun;
+        String lastRunState = null;
+        if (runSuccess != null) {
+            lastRun = runSuccess ? "Passed" : "Failed";
+            lastRunState = runSuccess ? "pass" : "fail";
+        } else if (!runSnapshots.isEmpty()) {
+            lastRun = "Running";
+        } else {
+            lastRun = "Not run yet";
+        }
+        formContainer.getChildren().add(keyValueRow("Last run", lastRun, lastRunState));
+        formContainer.getChildren().add(keyValueRow("Total time",
+                runDurationMs != null ? runDurationMs + " ms" : "—", null));
 
-        Label emptyTitle = new Label("No Block Selected");
-        emptyTitle.setStyle("-fx-font-size: 13px; -fx-font-weight: bold;");
-        emptyTitle.getStyleClass().add("field-label");
+        Label hint = new Label("Click a block on the canvas to change its settings.");
+        hint.getStyleClass().add("field-label");
+        hint.setWrapText(true);
+        formContainer.getChildren().add(hint);
+    }
 
-        Label emptyDesc = new Label("Click any block on the canvas to change its settings.");
-        emptyDesc.getStyleClass().add("field-label");
-        emptyDesc.setStyle("-fx-text-alignment: center;");
-        emptyDesc.setWrapText(true);
+    // ------------------------------------------------------------------
+    // Sections and key-value rows
+    // ------------------------------------------------------------------
 
-        emptyBox.getChildren().addAll(emptyIcon, emptyTitle, emptyDesc);
-        formContainer.getChildren().add(emptyBox);
+    private Label sectionHeader(String text) {
+        Label lbl = new Label(text);
+        lbl.getStyleClass().add("section-title");
+        return lbl;
+    }
+
+    private javafx.scene.control.Separator sectionDivider() {
+        javafx.scene.control.Separator sep = new javafx.scene.control.Separator();
+        sep.getStyleClass().add("section-divider");
+        return sep;
+    }
+
+    /** A muted label on the left and the value on the right; state is "pass", "fail" or null. */
+    private HBox keyValueRow(String key, String value, String state) {
+        Label k = new Label(key);
+        k.getStyleClass().add("field-label");
+        Label v = new Label(value);
+        v.getStyleClass().add("kv-value");
+        if (state != null) {
+            v.getStyleClass().add(state);
+        }
+        v.setWrapText(true);
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+        HBox row = new HBox(8, k, spacer, v);
+        row.setAlignment(Pos.CENTER_LEFT);
+        return row;
+    }
+
+    /** "This step" rows for the selected block, as of the step the time-travel player shows. */
+    private void buildStepRows(WorkflowNode node) {
+        int last = Math.min(runIndex, runSnapshots.size() - 1);
+        ExecutionSnapshot found = null;
+        java.util.Map<String, Object> before = java.util.Map.of();
+        for (int i = 0; i <= last; i++) {
+            ExecutionSnapshot snap = runSnapshots.get(i);
+            if (node.getId().equals(snap.getNodeId())) {
+                found = snap;
+                before = i > 0 ? runSnapshots.get(i - 1).getVariables() : java.util.Map.of();
+            }
+        }
+        if (found == null) {
+            formContainer.getChildren().add(keyValueRow("Status", "Not run yet", null));
+            return;
+        }
+        boolean ok = found.isSuccess();
+        formContainer.getChildren().add(keyValueRow("Status", ok ? "Passed" : "Failed", ok ? "pass" : "fail"));
+        formContainer.getChildren().add(keyValueRow("Duration",
+                found.getDurationMs() != null ? found.getDurationMs() + " ms" : "—", null));
+
+        java.util.List<String> set = new java.util.ArrayList<>();
+        for (java.util.Map.Entry<String, Object> e : found.getVariables().entrySet()) {
+            if (!before.containsKey(e.getKey()) || !java.util.Objects.equals(before.get(e.getKey()), e.getValue())) {
+                set.add(e.getKey() + " = " + e.getValue());
+            }
+        }
+        formContainer.getChildren().add(keyValueRow("Variables set",
+                set.isEmpty() ? "None" : String.join("\n", set), null));
+    }
+
+    // ------------------------------------------------------------------
+    // Run state pushed in by the window (display only)
+    // ------------------------------------------------------------------
+
+    public void setWorkflowSupplier(java.util.function.Supplier<com.visualcoder.model.Workflow> supplier) {
+        this.workflowSupplier = supplier != null ? supplier : () -> null;
+    }
+
+    /** Snapshots recorded so far and the index the time-travel player is on (-1 for none). */
+    public void setRun(java.util.List<ExecutionSnapshot> snapshots, int selectedIndex) {
+        this.runSnapshots = snapshots != null ? new java.util.ArrayList<>(snapshots) : java.util.List.of();
+        this.runIndex = selectedIndex;
+        if (this.runSnapshots.isEmpty()) {
+            runSuccess = null;
+            runDurationMs = null;
+        }
+        refresh();
+    }
+
+    public void setRunSummary(boolean success, long durationMs) {
+        this.runSuccess = success;
+        this.runDurationMs = durationMs;
+        refresh();
+    }
+
+    /** Rebuilds whichever view is showing (block details or workflow summary). */
+    public void refresh() {
+        WorkflowNode node = currentNode;
+        if (node == null) {
+            showEmptyState();
+        } else if (!isEditingText()) {
+            inspectNode(node);
+        }
+    }
+
+    /** Avoid rebuilding the form under the user's cursor while they type. */
+    private boolean isEditingText() {
+        return getScene() != null
+                && getScene().getFocusOwner() instanceof javafx.scene.control.TextInputControl
+                && getScene().getFocusOwner().isFocused()
+                && formContainer.getChildren().contains(getScene().getFocusOwner());
     }
 
     private Label createLabel(String text) {

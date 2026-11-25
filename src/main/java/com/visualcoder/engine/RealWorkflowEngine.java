@@ -175,6 +175,7 @@ public class RealWorkflowEngine implements WorkflowEngine {
                 .status(STATUS_SUCCESS)
                 .message(message)
                 .httpStatus(response.getStatusCode())
+                .durationMs(response.getDurationMs())
                 .requestInfo(requestInfo)
                 .responseBody(response.getResponseBody())
                 .variables(context.getVariables())
