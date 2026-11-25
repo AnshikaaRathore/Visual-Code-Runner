@@ -72,12 +72,12 @@ public class NodeView extends StackPane {
         header.getStyleClass().add("node-header");
 
         lblStatusIcon = new Label("●");
-        lblStatusIcon.setStyle("-fx-text-fill: #929BAA; -fx-font-size: 10px;");
+        lblStatusIcon.setStyle("-fx-text-fill: #8B949E; -fx-font-size: 10px;");
 
         lblTitle = new Label(node.getName());
         lblTitle.getStyleClass().add("node-title");
 
-        lblType = new Label(node.getType() != null ? node.getType().name() : "");
+        lblType = new Label("");
         lblType.getStyleClass().add("node-type-badge");
 
         Button btnDelete = new Button("✕");
@@ -137,17 +137,17 @@ public class NodeView extends StackPane {
             case REQUEST -> {
                 header.getStyleClass().add("node-header-request");
                 typeLabel.getStyleClass().add("badge-request");
-                typeLabel.setText("REQUEST");
+                typeLabel.setText("Request");
             }
             case ASSERT_STATUS -> {
                 header.getStyleClass().add("node-header-assert");
                 typeLabel.getStyleClass().add("badge-assert");
-                typeLabel.setText("ASSERT");
+                typeLabel.setText("Check");
             }
             case EXTRACT_JSON -> {
                 header.getStyleClass().add("node-header-extract");
                 typeLabel.getStyleClass().add("badge-extract");
-                typeLabel.setText("EXTRACT");
+                typeLabel.setText("Grab");
             }
         }
     }
@@ -170,18 +170,18 @@ public class NodeView extends StackPane {
                 String url = node.getConfigValue("url", "https://api.example.com");
                 Label lblUrl = new Label(url);
                 lblUrl.getStyleClass().add("node-content-text");
-                lblUrl.setMaxWidth(160);
-                lblUrl.setTextOverrun(javafx.scene.control.OverrunStyle.ELLIPSIS);
+                lblUrl.setMaxWidth(170);
+                lblUrl.setWrapText(true);
 
                 methodRow.getChildren().addAll(pill, lblUrl);
                 bodyContent.getChildren().add(methodRow);
             }
             case ASSERT_STATUS -> {
                 String expected = node.getConfigValue("expectedStatus", "200");
-                Label lblAssert = new Label("Expected HTTP Status: " + expected);
+                Label lblAssert = new Label("Status should be " + expected);
                 lblAssert.getStyleClass().add("node-content-text");
 
-                String desc = node.getConfigValue("description", "Validate HTTP response");
+                String desc = node.getConfigValue("description", "Check the response status");
                 Label lblDesc = new Label(desc);
                 lblDesc.getStyleClass().add("node-content-subtext");
 
@@ -191,10 +191,10 @@ public class NodeView extends StackPane {
                 String path = node.getConfigValue("jsonPath", "id");
                 String var = node.getConfigValue("variableName", "id");
 
-                Label lblExtract = new Label("Path: " + path + " ➔ $" + var);
+                Label lblExtract = new Label("Grab " + path + " → {" + var + "}");
                 lblExtract.getStyleClass().add("node-content-text");
 
-                Label lblDesc = new Label("Saves into runtime context");
+                Label lblDesc = new Label("Remembered for later blocks");
                 lblDesc.getStyleClass().add("node-content-subtext");
 
                 bodyContent.getChildren().addAll(lblExtract, lblDesc);
@@ -385,18 +385,18 @@ public class NodeView extends StackPane {
         if ("RUNNING".equalsIgnoreCase(status)) {
             getStyleClass().add("running");
             lblStatusIcon.setText("●");
-            lblStatusIcon.setStyle("-fx-text-fill: #8B7CFF; -fx-font-size: 10px;");
+            lblStatusIcon.setStyle("-fx-text-fill: #4C8DFF; -fx-font-size: 10px;");
         } else if ("SUCCESS".equalsIgnoreCase(status)) {
             getStyleClass().add("success");
             lblStatusIcon.setText("✓");
-            lblStatusIcon.setStyle("-fx-text-fill: #35C98A; -fx-font-size: 11px; -fx-font-weight: bold;");
+            lblStatusIcon.setStyle("-fx-text-fill: #3FB950; -fx-font-size: 11px; -fx-font-weight: bold;");
         } else if ("FAILED".equalsIgnoreCase(status)) {
             getStyleClass().add("failed");
             lblStatusIcon.setText("✕");
-            lblStatusIcon.setStyle("-fx-text-fill: #FF647C; -fx-font-size: 11px; -fx-font-weight: bold;");
+            lblStatusIcon.setStyle("-fx-text-fill: #F85149; -fx-font-size: 11px; -fx-font-weight: bold;");
         } else {
             lblStatusIcon.setText("●");
-            lblStatusIcon.setStyle("-fx-text-fill: #929BAA; -fx-font-size: 10px;");
+            lblStatusIcon.setStyle("-fx-text-fill: #8B949E; -fx-font-size: 10px;");
         }
     }
 

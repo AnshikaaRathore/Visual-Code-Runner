@@ -1,130 +1,69 @@
 package com.visualcoder.ui;
 
 import com.visualcoder.model.BlockType;
-import javafx.geometry.Insets;
 import javafx.geometry.Pos;
-import javafx.scene.control.Label;
-import javafx.scene.control.ScrollPane;
+import javafx.scene.control.Button;
 import javafx.scene.control.Tooltip;
 import javafx.scene.input.ClipboardContent;
 import javafx.scene.input.Dragboard;
 import javafx.scene.input.TransferMode;
-import javafx.scene.layout.HBox;
-import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import javafx.util.Duration;
+import org.kordamp.ikonli.Ikon;
+import org.kordamp.ikonli.feather.Feather;
+import org.kordamp.ikonli.javafx.FontIcon;
 
 import java.util.function.Consumer;
 
 /**
- * Left sidebar palette containing draggable and clickable workflow block templates.
+ * Left icon rail: file actions (New, Open, Save, Clear, Sample), a divider, then the three
+ * blocks. Click a block to add it, or drag it onto the canvas.
  */
 public class BlockPalette extends VBox {
+
+    private final Button btnNew = railButton(Feather.FILE, "New", "Start an empty workflow");
+    private final Button btnLoad = railButton(Feather.FOLDER, "Open", "Open a saved workflow");
+    private final Button btnSave = railButton(Feather.SAVE, "Save", "Save this workflow to a file");
+    private final Button btnClear = railButton(Feather.TRASH_2, "Clear", "Remove every block from the canvas");
+    private final Button btnSample = railButton(Feather.LAYERS, "Sample", "Load the 5-step demo workflow");
 
     private Consumer<BlockType> onBlockClicked;
 
     public BlockPalette() {
-        getStyleClass().addAll("sidebar-panel", "sidebar-left");
-        setPrefWidth(270);
-        setMinWidth(240);
+        getStyleClass().add("icon-rail");
 
-        // Header
-        VBox headerBox = new VBox(2);
-        headerBox.getStyleClass().add("panel-header");
+        Region divider = new Region();
+        divider.getStyleClass().add("rail-divider");
 
-        Label title = new Label("BLOCKS");
-        title.getStyleClass().add("panel-header-title");
+        getChildren().addAll(btnNew, btnLoad, btnSave, btnClear, btnSample, divider);
+        setAlignment(Pos.TOP_CENTER);
 
-        Label subtitle = new Label("Click a block to add it, or drag it onto the canvas");
-        subtitle.getStyleClass().add("panel-header-subtitle");
-
-        headerBox.getChildren().addAll(title, subtitle);
-
-        // Content
-        VBox contentBox = new VBox(10);
-        contentBox.setPadding(new Insets(12, 14, 16, 14));
-
-        // Category 1: API
-        Label catApi = new Label("SEND");
-        catApi.getStyleClass().add("palette-category-label");
-
-        HBox blockRequest = createPaletteItem(
-                BlockType.REQUEST,
-                "Send Request",
-                "Send a request to a web address and get a response back",
-                "HTTP",
-                "palette-item-request"
-        );
-
-        // Category 2: Assertions
-        Label catAssert = new Label("CHECK");
-        catAssert.getStyleClass().add("palette-category-label");
-
-        HBox blockAssert = createPaletteItem(
-                BlockType.ASSERT_STATUS,
-                "Check Response",
-                "Check that the response status is what you expect (e.g. 200 OK)",
-                "✓",
-                "palette-item-assert"
-        );
-
-        // Category 3: Data
-        Label catData = new Label("REMEMBER");
-        catData.getStyleClass().add("palette-category-label");
-
-        HBox blockExtract = createPaletteItem(
-                BlockType.EXTRACT_JSON,
-                "Grab Value",
-                "Grab a value like userId from the response and remember it",
-                "{ }",
-                "palette-item-extract"
-        );
-
-        contentBox.getChildren().addAll(
-                catApi, blockRequest,
-                catAssert, blockAssert,
-                catData, blockExtract
-        );
-
-        ScrollPane scroll = new ScrollPane(contentBox);
-        scroll.setFitToWidth(true);
-        scroll.setStyle("-fx-background-color: transparent; -fx-background: transparent;");
-        VBox.setVgrow(scroll, Priority.ALWAYS);
-
-        getChildren().addAll(headerBox, scroll);
+        getChildren().addAll(
+                blockButton(BlockType.REQUEST, Feather.SEND, "rail-block-request"),
+                blockButton(BlockType.ASSERT_STATUS, Feather.CHECK_CIRCLE, "rail-block-assert"),
+                blockButton(BlockType.EXTRACT_JSON, Feather.DOWNLOAD, "rail-block-extract"));
     }
 
-    private HBox createPaletteItem(
-            BlockType type,
-            String name,
-            String desc,
-            String iconText,
-            String itemClass) {
+    private static Button railButton(Ikon icon, String name, String description) {
+        Button b = new Button();
+        b.setGraphic(new FontIcon(icon));
+        b.getStyleClass().add("rail-button");
+        b.setFocusTraversable(false);
+        Tooltip tip = new Tooltip(name + "\n" + description);
+        tip.setShowDelay(Duration.millis(300));
+        b.setTooltip(tip);
+        return b;
+    }
 
-        HBox card = new HBox(10);
-        card.getStyleClass().addAll("palette-item", itemClass);
-        card.setAlignment(Pos.CENTER_LEFT);
+    private Button blockButton(BlockType type, Ikon icon, String colorClass) {
+        Button b = railButton(icon, type.getDisplayName(),
+                type.getDescription() + ".\nClick to add, or drag onto the canvas.");
+        b.getStyleClass().add(colorClass);
 
-        Label icon = new Label(iconText);
-        icon.getStyleClass().add("palette-item-icon");
-
-        VBox textGroup = new VBox(2);
-        Label title = new Label(name);
-        title.getStyleClass().add("palette-item-title");
-
-        Label description = new Label(desc);
-        description.getStyleClass().add("palette-item-desc");
-        description.setWrapText(true);
-
-        textGroup.getChildren().addAll(title, description);
-        HBox.setHgrow(textGroup, Priority.ALWAYS);
-
-        card.getChildren().addAll(icon, textGroup);
-
-        Tooltip.install(card, new Tooltip(desc + "\n(Click to add, or drag onto the canvas)"));
-
-        // Setup Drag & Drop
-        card.setOnDragDetected(event -> {
-            Dragboard db = card.startDragAndDrop(TransferMode.COPY);
+        // Drag onto the canvas
+        b.setOnDragDetected(event -> {
+            Dragboard db = b.startDragAndDrop(TransferMode.COPY);
             ClipboardContent content = new ClipboardContent();
             content.putString(type.name());
             db.setContent(content);
@@ -132,17 +71,30 @@ public class BlockPalette extends VBox {
         });
 
         // Single click adds a block (a drag does not count as a click)
-        card.setOnMouseClicked(event -> {
+        b.setOnMouseClicked(event -> {
             if (event.isStillSincePress() && onBlockClicked != null) {
                 onBlockClicked.accept(type);
                 event.consume();
             }
         });
+        return b;
+    }
 
-        return card;
+    /** Disables the file actions while a run is in progress. */
+    public void setFileActionsDisabled(boolean disabled) {
+        btnNew.setDisable(disabled);
+        btnLoad.setDisable(disabled);
+        btnClear.setDisable(disabled);
+        btnSample.setDisable(disabled);
     }
 
     public void setOnBlockClicked(Consumer<BlockType> onBlockClicked) {
         this.onBlockClicked = onBlockClicked;
     }
+
+    public Button getBtnNew() { return btnNew; }
+    public Button getBtnSample() { return btnSample; }
+    public Button getBtnSave() { return btnSave; }
+    public Button getBtnLoad() { return btnLoad; }
+    public Button getBtnClear() { return btnClear; }
 }

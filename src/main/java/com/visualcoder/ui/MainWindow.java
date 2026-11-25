@@ -14,7 +14,17 @@ import com.visualcoder.model.WorkflowNode;
 import com.visualcoder.util.WorkflowFactory;
 import javafx.application.Platform;
 import javafx.concurrent.Task;
+import atlantafx.base.theme.Styles;
+import javafx.geometry.Insets;
 import javafx.geometry.Orientation;
+import javafx.geometry.Pos;
+import javafx.scene.control.Button;
+import javafx.scene.control.Tooltip;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
+import org.kordamp.ikonli.feather.Feather;
+import org.kordamp.ikonli.javafx.FontIcon;
 import javafx.scene.Scene;
 import javafx.scene.control.Alert;
 import javafx.scene.control.SplitPane;
@@ -74,9 +84,8 @@ public class MainWindow extends BorderPane {
         // Horizontal Split: Palette | Canvas | Inspector
         SplitPane centerSplit = new SplitPane();
         centerSplit.setOrientation(Orientation.HORIZONTAL);
-        centerSplit.getItems().addAll(blockPalette, nodeCanvas, inspectorPanel);
-        centerSplit.setDividerPositions(0.18, 0.78);
-        SplitPane.setResizableWithParent(blockPalette, false);
+        centerSplit.getItems().addAll(createCanvasWithZoomOverlay(), inspectorPanel);
+        centerSplit.setDividerPositions(0.76);
         SplitPane.setResizableWithParent(inspectorPanel, false);
 
         // 5. Bottom Panels: Timeline & Output
@@ -92,6 +101,7 @@ public class MainWindow extends BorderPane {
         verticalSplit.getItems().addAll(centerSplit, bottomContainer);
         verticalSplit.setDividerPositions(0.68);
 
+        setLeft(blockPalette);
         setCenter(verticalSplit);
 
         setupEventBindings();
@@ -113,18 +123,11 @@ public class MainWindow extends BorderPane {
 
     private void setupEventBindings() {
         // Toolbar actions
-        toolbar.getBtnNew().setOnAction(e -> newWorkflow());
-        toolbar.getBtnSample().setOnAction(e -> loadSampleWorkflow());
-        toolbar.getBtnSave().setOnAction(e -> saveWorkflowToFile());
-        toolbar.getBtnLoad().setOnAction(e -> loadWorkflowFromFile());
-        toolbar.getBtnClear().setOnAction(e -> clearWorkflow());
-
-        // Zoom controls
-        toolbar.getBtnZoomIn().setOnAction(e -> nodeCanvas.zoomIn());
-        toolbar.getBtnZoomOut().setOnAction(e -> nodeCanvas.zoomOut());
-        toolbar.getBtnZoomReset().setOnAction(e -> nodeCanvas.resetZoom());
-        nodeCanvas.zoomLevelProperty().addListener((obs, oldVal, newVal) ->
-                toolbar.updateZoomLabel(newVal.doubleValue()));
+        blockPalette.getBtnNew().setOnAction(e -> newWorkflow());
+        blockPalette.getBtnSample().setOnAction(e -> loadSampleWorkflow());
+        blockPalette.getBtnSave().setOnAction(e -> saveWorkflowToFile());
+        blockPalette.getBtnLoad().setOnAction(e -> loadWorkflowFromFile());
+        blockPalette.getBtnClear().setOnAction(e -> clearWorkflow());
 
         // Run / Stop Execution
         toolbar.getBtnRun().setOnAction(e -> runWorkflow());
@@ -134,7 +137,7 @@ public class MainWindow extends BorderPane {
         toolbar.getBtnLocalApi().setOnAction(e -> toggleLocalApi());
 
         // Engine mode changes
-        toolbar.getCmbEngineMode().valueProperty().addListener((obs, oldMode, newMode) -> {
+        toolbar.engineModeProperty().addListener((obs, oldMode, newMode) -> {
             if (Toolbar.ENGINE_MOCK.equals(newMode)) {
                 outputPanel.log("Engine switched to MOCK ENGINE. Results are simulated, not real HTTP calls.");
             } else {
@@ -178,6 +181,43 @@ public class MainWindow extends BorderPane {
         });
     }
 
+    /** Run-state change for the whole window: top bar plus the rail's file actions. */
+    private void setRunningState(boolean running) {
+        toolbar.setRunning(running);
+        blockPalette.setFileActionsDisabled(running);
+    }
+
+    /** Canvas with a small zoom control floating in its bottom-right corner. */
+    private StackPane createCanvasWithZoomOverlay() {
+        Button zoomOut = new Button();
+        zoomOut.setGraphic(new FontIcon(Feather.ZOOM_OUT));
+        zoomOut.setTooltip(new Tooltip("Zoom out"));
+        zoomOut.setOnAction(e -> nodeCanvas.zoomOut());
+
+        Button zoomReset = new Button("100%");
+        zoomReset.setTooltip(new Tooltip("Reset zoom to 100%"));
+        zoomReset.setOnAction(e -> nodeCanvas.resetZoom());
+        nodeCanvas.zoomLevelProperty().addListener((obs, oldVal, newVal) ->
+                zoomReset.setText(Math.round(newVal.doubleValue() * 100) + "%"));
+
+        Button zoomIn = new Button();
+        zoomIn.setGraphic(new FontIcon(Feather.ZOOM_IN));
+        zoomIn.setTooltip(new Tooltip("Zoom in"));
+        zoomIn.setOnAction(e -> nodeCanvas.zoomIn());
+
+        for (Button b : new Button[]{zoomOut, zoomReset, zoomIn}) {
+            b.getStyleClass().add(Styles.FLAT);
+        }
+        HBox zoomBox = new HBox(2, zoomOut, zoomReset, zoomIn);
+        zoomBox.getStyleClass().add("zoom-overlay");
+        zoomBox.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
+
+        StackPane stack = new StackPane(nodeCanvas, zoomBox);
+        StackPane.setAlignment(zoomBox, Pos.BOTTOM_RIGHT);
+        StackPane.setMargin(zoomBox, new Insets(0, 24, 16, 0));
+        return stack;
+    }
+
     private void newWorkflow() {
         Workflow empty = new Workflow();
         nodeCanvas.loadWorkflow(empty);
@@ -185,6 +225,7 @@ public class MainWindow extends BorderPane {
         outputPanel.clearConsole();
         outputPanel.log("Created new empty workflow.");
         toolbar.setStatus("New Workflow Ready", null);
+        toolbar.setWorkflowName("Untitled workflow");
     }
 
     private void loadSampleWorkflow() {
@@ -195,6 +236,7 @@ public class MainWindow extends BorderPane {
         outputPanel.log("Loaded Demo Workflow: 5 steps (Login -> Assert -> Extract -> Orders -> Assert).");
         outputPanel.log("Click the Run Workflow button to execute it with the real engine against the bundled Local Test API.");
         toolbar.setStatus("Sample Workflow Loaded", null);
+        toolbar.setWorkflowName("Sample workflow");
     }
 
     private void clearWorkflow() {
@@ -247,6 +289,7 @@ public class MainWindow extends BorderPane {
                 outputPanel.clearConsole();
                 outputPanel.log("Successfully opened workflow from " + file.getAbsolutePath());
                 toolbar.setStatus("Loaded: " + file.getName(), "success");
+                toolbar.setWorkflowName(file.getName().replaceFirst("[.]json$", ""));
             } catch (Exception ex) {
                 showAlert("Load Error", "Could not open workflow: " + ex.getMessage());
                 outputPanel.log("Error loading workflow: " + ex.getMessage());
@@ -297,7 +340,7 @@ public class MainWindow extends BorderPane {
             }
         }
 
-        toolbar.setRunning(true);
+        setRunningState(true);
         outputPanel.clearConsole();
 
         outputPanel.log("=================================================");
@@ -330,7 +373,7 @@ public class MainWindow extends BorderPane {
 
         runningExecutionTask.setOnSucceeded(event -> {
             ExecutionResult result = runningExecutionTask.getValue();
-            toolbar.setRunning(false);
+            setRunningState(false);
 
             String tag = useMock ? "MOCK EXECUTION" : "EXECUTION";
             long passed = result.getSnapshots().stream().filter(ExecutionSnapshot::isSuccess).count();
@@ -355,7 +398,7 @@ public class MainWindow extends BorderPane {
         });
 
         runningExecutionTask.setOnFailed(event -> {
-            toolbar.setRunning(false);
+            setRunningState(false);
             Throwable err = runningExecutionTask.getException();
             String message = err != null && err.getMessage() != null
                     ? err.getMessage()
@@ -367,7 +410,7 @@ public class MainWindow extends BorderPane {
         });
 
         runningExecutionTask.setOnCancelled(event -> {
-            toolbar.setRunning(false);
+            setRunningState(false);
             toolbar.setStatus("Execution Cancelled", null);
             outputPanel.log("Execution was cancelled by user.");
         });

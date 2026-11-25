@@ -60,7 +60,7 @@ public class InspectorPanel extends VBox {
         VBox headerBox = new VBox(2);
         headerBox.getStyleClass().add("panel-header");
 
-        lblPanelTitle = new Label("SETTINGS");
+        lblPanelTitle = new Label("Block details");
         lblPanelTitle.getStyleClass().add("panel-header-title");
 
         lblPanelSubtitle = new Label("Click a block on the canvas to change its settings");
@@ -71,6 +71,11 @@ public class InspectorPanel extends VBox {
         // Form Container
         formContainer = new VBox(12);
         formContainer.setPadding(new Insets(14, 16, 20, 16));
+
+        for (javafx.scene.control.TextInputControl field : new javafx.scene.control.TextInputControl[]{
+                txtUrl, txtHeaders, txtBody, txtJsonPath}) {
+            field.getStyleClass().add("mono"); // URLs, JSON and field names read better monospaced
+        }
 
         setupFieldListeners();
 
@@ -169,7 +174,7 @@ public class InspectorPanel extends VBox {
 
         updatingFields = true;
 
-        lblPanelTitle.setText(node.getType().getDisplayName().toUpperCase());
+        lblPanelTitle.setText(node.getType().getDisplayName());
         lblPanelSubtitle.setText("Change the settings for this block");
 
         formContainer.getChildren().clear();
@@ -177,7 +182,7 @@ public class InspectorPanel extends VBox {
         // Common Name field
         txtName.setText(node.getName());
         formContainer.getChildren().addAll(
-                createLabel("BLOCK NAME"),
+                createLabel("Block name"),
                 txtName
         );
 
@@ -205,17 +210,18 @@ public class InspectorPanel extends VBox {
         txtBody.setPromptText("{\n  \"key\": \"value\"\n}");
 
         Label urlHint = new Label("Start with / to use the Base URL (e.g. /login). Use {name} to insert a grabbed value.");
-        urlHint.setStyle("-fx-font-size: 10px; -fx-text-fill: #737D8F;");
+        urlHint.getStyleClass().add("field-label");
+        urlHint.setWrapText(true);
 
         formContainer.getChildren().addAll(
-                createLabel("ACTION"),
+                createLabel("Action"),
                 cmbMethod,
-                createLabel("WEB ADDRESS"),
+                createLabel("Web address"),
                 txtUrl,
                 urlHint,
-                createLabel("EXTRA INFO SENT (HEADERS)"),
+                createLabel("Extra info sent (headers)"),
                 txtHeaders,
-                createLabel("DATA TO SEND (OPTIONAL)"),
+                createLabel("Data to send (optional)"),
                 txtBody
         );
     }
@@ -227,13 +233,13 @@ public class InspectorPanel extends VBox {
         txtAssertDescription.setText(node.getConfigValue("description", "Check the status"));
 
         Label assertHint = new Label("Checks the response from the previous Send Request. 200 means everything worked.");
-        assertHint.setStyle("-fx-font-size: 11px; -fx-text-fill: #929BAA;");
+        assertHint.getStyleClass().add("field-label");
         assertHint.setWrapText(true);
 
         formContainer.getChildren().addAll(
-                createLabel("STATUS SHOULD BE"),
+                createLabel("Status should be"),
                 txtExpectedStatus,
-                createLabel("NOTE (OPTIONAL)"),
+                createLabel("Note (optional)"),
                 txtAssertDescription,
                 assertHint
         );
@@ -249,15 +255,15 @@ public class InspectorPanel extends VBox {
         txtExtractDescription.setText(node.getConfigValue("description", "Grab a field from the response"));
 
         Label extractHint = new Label("Field to grab, e.g. userId (or user.id for a field inside another). Later blocks can use it by writing {name} in a web address.");
-        extractHint.setStyle("-fx-font-size: 11px; -fx-text-fill: #929BAA;");
+        extractHint.getStyleClass().add("field-label");
         extractHint.setWrapText(true);
 
         formContainer.getChildren().addAll(
-                createLabel("FIELD TO GRAB"),
+                createLabel("Field to grab"),
                 txtJsonPath,
-                createLabel("REMEMBER IT AS"),
+                createLabel("Remember it as"),
                 txtVariableName,
-                createLabel("NOTE (OPTIONAL)"),
+                createLabel("Note (optional)"),
                 txtExtractDescription,
                 extractHint
         );
@@ -265,7 +271,7 @@ public class InspectorPanel extends VBox {
 
     private void showEmptyState() {
         this.currentNode = null;
-        lblPanelTitle.setText("SETTINGS");
+        lblPanelTitle.setText("Block details");
         lblPanelSubtitle.setText("No block selected");
 
         formContainer.getChildren().clear();
@@ -274,14 +280,16 @@ public class InspectorPanel extends VBox {
         emptyBox.setAlignment(Pos.CENTER);
         emptyBox.setPadding(new Insets(40, 20, 20, 20));
 
-        Label emptyIcon = new Label("🔍");
-        emptyIcon.setStyle("-fx-font-size: 28px;");
+        org.kordamp.ikonli.javafx.FontIcon emptyIcon = new org.kordamp.ikonli.javafx.FontIcon(org.kordamp.ikonli.feather.Feather.MOUSE_POINTER);
+        emptyIcon.setIconSize(28);
 
         Label emptyTitle = new Label("No Block Selected");
-        emptyTitle.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #929BAA;");
+        emptyTitle.setStyle("-fx-font-size: 13px; -fx-font-weight: bold;");
+        emptyTitle.getStyleClass().add("field-label");
 
         Label emptyDesc = new Label("Click any block on the canvas to change its settings.");
-        emptyDesc.setStyle("-fx-font-size: 11px; -fx-text-fill: #737D8F; -fx-text-alignment: center;");
+        emptyDesc.getStyleClass().add("field-label");
+        emptyDesc.setStyle("-fx-text-alignment: center;");
         emptyDesc.setWrapText(true);
 
         emptyBox.getChildren().addAll(emptyIcon, emptyTitle, emptyDesc);

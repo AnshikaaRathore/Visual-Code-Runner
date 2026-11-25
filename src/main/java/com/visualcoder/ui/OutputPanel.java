@@ -52,19 +52,19 @@ public class OutputPanel extends VBox {
         HBox headerBar = new HBox(10);
         headerBar.setAlignment(Pos.CENTER_LEFT);
         headerBar.setPadding(new Insets(6, 14, 4, 14));
-        headerBar.setStyle("-fx-background-color: #191D25; -fx-border-color: #303746; -fx-border-width: 0 0 1px 0;");
+        headerBar.getStyleClass().add("output-header");
 
-        Label lblTitle = new Label("EXECUTION & TIME-TRAVEL INSPECTOR");
-        lblTitle.setStyle("-fx-font-size: 11px; -fx-font-weight: 800; -fx-text-fill: #929BAA; -fx-letter-spacing: 0.5px;");
+        Label lblTitle = new Label("Output");
+        lblTitle.getStyleClass().add("output-title");
 
-        lblInspectionMode = new Label("LIVE / IDLE");
+        lblInspectionMode = new Label("Live");
         lblInspectionMode.getStyleClass().add("app-badge");
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
         lblHttpStatus = new Label("Status: --");
-        lblHttpStatus.setStyle("-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #929BAA;");
+        lblHttpStatus.getStyleClass().add("output-status");
 
         headerBar.getChildren().addAll(lblTitle, lblInspectionMode, spacer, lblHttpStatus);
 
@@ -77,33 +77,33 @@ public class OutputPanel extends VBox {
         txtConsole.setEditable(false);
         txtConsole.getStyleClass().add("console-output");
         txtConsole.setText("System ready. Build your workflow or run the sample demo.\n");
-        Tab tabConsole = new Tab("Console Logs", txtConsole);
+        Tab tabConsole = new Tab("Console", txtConsole);
 
         // 2. Response Tab
         txtResponse = new TextArea();
         txtResponse.setEditable(false);
         txtResponse.getStyleClass().add("code-viewer");
         txtResponse.setPromptText("No response body recorded for current step.");
-        Tab tabResponse = new Tab("Response Body (JSON)", txtResponse);
+        Tab tabResponse = new Tab("Response", txtResponse);
 
         // 3. Request Tab
         txtRequest = new TextArea();
         txtRequest.setEditable(false);
         txtRequest.getStyleClass().add("code-viewer");
         txtRequest.setPromptText("No request info for current step.");
-        Tab tabRequest = new Tab("Request Details", txtRequest);
+        Tab tabRequest = new Tab("Request", txtRequest);
 
         // 4. Variables Tab
         tableVariables = createVariablesTable();
-        Tab tabVariables = new Tab("Runtime Variables", tableVariables);
+        Tab tabVariables = new Tab("Variables", tableVariables);
 
         // 5. Errors Tab
         txtErrors = new TextArea();
         txtErrors.setEditable(false);
         txtErrors.getStyleClass().add("code-viewer");
-        txtErrors.setStyle("-fx-text-fill: #FF647C;");
+        txtErrors.getStyleClass().add("error-text");
         txtErrors.setText("No errors recorded.");
-        Tab tabErrors = new Tab("Errors & Assertions", txtErrors);
+        Tab tabErrors = new Tab("Errors", txtErrors);
 
         tabPane.getTabs().addAll(tabConsole, tabResponse, tabRequest, tabVariables, tabErrors);
 
@@ -114,7 +114,7 @@ public class OutputPanel extends VBox {
         TableView<VariableRow> table = new TableView<>();
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
 
-        TableColumn<VariableRow, String> colName = new TableColumn<>("Variable Name");
+        TableColumn<VariableRow, String> colName = new TableColumn<>("Name");
         colName.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().name));
         colName.setPrefWidth(180);
 
@@ -122,7 +122,7 @@ public class OutputPanel extends VBox {
         colType.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().type));
         colType.setPrefWidth(100);
 
-        TableColumn<VariableRow, String> colValue = new TableColumn<>("Value in Context");
+        TableColumn<VariableRow, String> colValue = new TableColumn<>("Value");
         colValue.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().value));
         colValue.setPrefWidth(300);
 
@@ -137,6 +137,16 @@ public class OutputPanel extends VBox {
         txtConsole.appendText(String.format("[%s] %s\n", timestamp, message));
     }
 
+    private void setBadgeState(String state) {
+        lblInspectionMode.getStyleClass().removeAll("live", "fail");
+        lblInspectionMode.getStyleClass().add(state);
+    }
+
+    private void setStatusState(boolean pass) {
+        lblHttpStatus.getStyleClass().removeAll("pass", "fail");
+        lblHttpStatus.getStyleClass().add(pass ? "pass" : "fail");
+    }
+
     public void clearConsole() {
         txtConsole.clear();
     }
@@ -144,20 +154,16 @@ public class OutputPanel extends VBox {
     public void displaySnapshot(ExecutionSnapshot snapshot) {
         if (snapshot == null) return;
 
-        lblInspectionMode.setText(String.format("TIME-TRAVEL SNAPSHOT (Step %d)", snapshot.getStepNumber()));
-        lblInspectionMode.setStyle("-fx-border-color: #8B7CFF88; -fx-text-fill: #8B7CFF;");
+        lblInspectionMode.setText(String.format("Step %d snapshot", snapshot.getStepNumber()));
+        setBadgeState("live");
 
         // Status
         if (snapshot.getHttpStatus() != null) {
             lblHttpStatus.setText("HTTP " + snapshot.getHttpStatus() + " (" + snapshot.getStatus() + ")");
-            lblHttpStatus.setStyle(snapshot.isSuccess() ?
-                    "-fx-text-fill: #35C98A; -fx-font-weight: bold;" :
-                    "-fx-text-fill: #FF647C; -fx-font-weight: bold;");
+            setStatusState(snapshot.isSuccess());
         } else {
-            lblHttpStatus.setText("Step Status: " + snapshot.getStatus());
-            lblHttpStatus.setStyle(snapshot.isSuccess() ?
-                    "-fx-text-fill: #35C98A; -fx-font-weight: bold;" :
-                    "-fx-text-fill: #FF647C; -fx-font-weight: bold;");
+            lblHttpStatus.setText("Step status: " + snapshot.getStatus());
+            setStatusState(snapshot.isSuccess());
         }
 
         // Response Body
@@ -191,10 +197,10 @@ public class OutputPanel extends VBox {
 
         // Errors Tab
         if (snapshot.getError() != null && !snapshot.getError().isEmpty()) {
-            txtErrors.setText(String.format("ERROR AT STEP %d (%s):\n\n%s\n\nDetails: %s",
+            txtErrors.setText(String.format("Error at step %d (%s):\n\n%s\n\nDetails: %s",
                     snapshot.getStepNumber(), snapshot.getBlockType(), snapshot.getError(), snapshot.getMessage()));
         } else if (!snapshot.isSuccess()) {
-            txtErrors.setText(String.format("STEP FAILED: %s", snapshot.getMessage()));
+            txtErrors.setText(String.format("Step failed: %s", snapshot.getMessage()));
         } else {
             txtErrors.setText("Step executed successfully with no errors.\nStatus: " + snapshot.getStatus());
         }
@@ -214,10 +220,10 @@ public class OutputPanel extends VBox {
             sb.append("\n  - ").append(problem);
         }
         txtErrors.setText(sb.toString());
-        lblInspectionMode.setText("VALIDATION ERRORS");
-        lblInspectionMode.setStyle("-fx-border-color: #FF647C88; -fx-text-fill: #FF647C;");
+        lblInspectionMode.setText("Validation errors");
+        setBadgeState("fail");
         lblHttpStatus.setText("Status: not executed");
-        lblHttpStatus.setStyle("-fx-text-fill: #FF647C; -fx-font-weight: bold;");
+        setStatusState(false);
         selectTab(tabPane.getTabs().size() - 1); // Errors tab
     }
 

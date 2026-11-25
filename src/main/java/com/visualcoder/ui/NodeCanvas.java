@@ -94,7 +94,7 @@ public class NodeCanvas extends ScrollPane {
         canvasPane = new Pane();
         canvasPane.setPrefSize(CANVAS_WIDTH, CANVAS_HEIGHT);
         canvasPane.setMinSize(CANVAS_WIDTH, CANVAS_HEIGHT);
-        canvasPane.setStyle("-fx-background-color: #111318;");
+        canvasPane.setStyle("-fx-background-color: #0D1117;");
 
         // Background Dot Grid
         gridCanvas = new Canvas(CANVAS_WIDTH, CANVAS_HEIGHT);
@@ -123,7 +123,7 @@ public class NodeCanvas extends ScrollPane {
         GraphicsContext gc = gridCanvas.getGraphicsContext2D();
         gc.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
 
-        gc.setFill(Color.web("#1E2430"));
+        gc.setFill(Color.web("#21262D"));
         for (double x = GRID_SPACING; x < CANVAS_WIDTH; x += GRID_SPACING) {
             for (double y = GRID_SPACING; y < CANVAS_HEIGHT; y += GRID_SPACING) {
                 gc.fillOval(x - 1, y - 1, 2, 2);

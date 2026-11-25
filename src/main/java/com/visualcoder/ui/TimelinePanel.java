@@ -57,11 +57,11 @@ public class TimelinePanel extends VBox {
         header.setAlignment(Pos.CENTER_LEFT);
         header.getStyleClass().add("timeline-header");
 
-        Label title = new Label("⏱ TIME-TRAVEL DEBUGGER");
+        Label title = new Label("Time travel");
         title.getStyleClass().add("timeline-title");
 
-        lblCurrentStepInfo = new Label("No execution snapshots yet");
-        lblCurrentStepInfo.setStyle("-fx-font-size: 11px; -fx-text-fill: #929BAA;");
+        lblCurrentStepInfo = new Label("Run the workflow to record steps");
+        lblCurrentStepInfo.getStyleClass().add("field-label");
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
@@ -111,7 +111,7 @@ public class TimelinePanel extends VBox {
         HBox.setHgrow(slider, Priority.ALWAYS);
 
         lblStepCounter = new Label("Step 0 of 0");
-        lblStepCounter.setStyle("-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #C9CEDA;");
+        lblStepCounter.setStyle("-fx-font-weight: bold;");
         lblStepCounter.setMinWidth(80);
 
         HBox sliderRow = new HBox(10, slider, lblStepCounter);
@@ -190,26 +190,26 @@ public class TimelinePanel extends VBox {
         HBox topRow = new HBox(6);
         topRow.setAlignment(Pos.CENTER_LEFT);
 
-        Label lblStep = new Label("STEP " + snap.getStepNumber());
+        Label lblStep = new Label("Step " + snap.getStepNumber());
         lblStep.getStyleClass().add("timeline-step-num");
 
-        Label badgeType = new Label(snap.getBlockType() != null ? snap.getBlockType().name() : "STEP");
+        Label badgeType = new Label(snap.getBlockType() != null ? snap.getBlockType().getDisplayName() : "Step");
         badgeType.getStyleClass().addAll("timeline-step-badge",
                 snap.getBlockType() != null ? "badge-" + snap.getBlockType().name().toLowerCase() : "");
 
-        Label badgeStatus = new Label(snap.isSuccess() ? "PASSED" : "FAILED");
+        Label badgeStatus = new Label(snap.isSuccess() ? "Passed" : "Failed");
         badgeStatus.getStyleClass().addAll("timeline-step-badge",
-                snap.isSuccess() ? "badge-assert" : "node-delete-btn");
+                snap.isSuccess() ? "badge-assert" : "badge-fail");
 
         topRow.getChildren().addAll(lblStep, badgeType, badgeStatus);
 
         Label lblMsg = new Label(snap.getMessage());
         lblMsg.getStyleClass().add("timeline-step-name");
-        lblMsg.setMaxWidth(180);
-        lblMsg.setTextOverrun(javafx.scene.control.OverrunStyle.ELLIPSIS);
+        lblMsg.setMaxWidth(240);
+        lblMsg.setWrapText(true);
 
         Label lblTime = new Label(TIME_FMT.format(new Date(snap.getTimestamp())));
-        lblTime.setStyle("-fx-font-size: 9px; -fx-text-fill: #737D8F;");
+        lblTime.getStyleClass().add("field-label");
 
         content.getChildren().addAll(topRow, lblMsg, lblTime);
         card.getChildren().add(content);
@@ -277,9 +277,10 @@ public class TimelinePanel extends VBox {
 
     private void showEmptyPlaceholder() {
         Label empty = new Label("Execute workflow to record time-travel debug steps");
-        empty.setStyle("-fx-text-fill: #737D8F; -fx-font-size: 11px; -fx-padding: 10px;");
+        empty.getStyleClass().add("field-label");
+        empty.setStyle("-fx-padding: 10px;");
         stepsBox.getChildren().setAll(empty);
-        lblCurrentStepInfo.setText("No execution history recorded");
+        lblCurrentStepInfo.setText("No run history yet");
     }
 
     public void clearTimeline() {
