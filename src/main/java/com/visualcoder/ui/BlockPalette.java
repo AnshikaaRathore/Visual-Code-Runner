@@ -20,7 +20,7 @@ import java.util.function.Consumer;
  */
 public class BlockPalette extends VBox {
 
-    private Consumer<BlockType> onBlockDoubleClicked;
+    private Consumer<BlockType> onBlockClicked;
 
     public BlockPalette() {
         getStyleClass().addAll("sidebar-panel", "sidebar-left");
@@ -31,10 +31,10 @@ public class BlockPalette extends VBox {
         VBox headerBox = new VBox(2);
         headerBox.getStyleClass().add("panel-header");
 
-        Label title = new Label("BLOCK PALETTE");
+        Label title = new Label("BLOCKS");
         title.getStyleClass().add("panel-header-title");
 
-        Label subtitle = new Label("Drag or click to add blocks");
+        Label subtitle = new Label("Click a block to add it, or drag it onto the canvas");
         subtitle.getStyleClass().add("panel-header-subtitle");
 
         headerBox.getChildren().addAll(title, subtitle);
@@ -44,37 +44,37 @@ public class BlockPalette extends VBox {
         contentBox.setPadding(new Insets(12, 14, 16, 14));
 
         // Category 1: API
-        Label catApi = new Label("API REQUESTS");
+        Label catApi = new Label("SEND");
         catApi.getStyleClass().add("palette-category-label");
 
         HBox blockRequest = createPaletteItem(
                 BlockType.REQUEST,
-                "HTTP Request",
-                "GET, POST, PUT, DELETE with headers & body",
+                "Send Request",
+                "Send a request to a web address and get a response back",
                 "HTTP",
                 "palette-item-request"
         );
 
         // Category 2: Assertions
-        Label catAssert = new Label("ASSERTIONS");
+        Label catAssert = new Label("CHECK");
         catAssert.getStyleClass().add("palette-category-label");
 
         HBox blockAssert = createPaletteItem(
                 BlockType.ASSERT_STATUS,
-                "Assert Status Code",
-                "Validate response HTTP status (e.g., 200 OK)",
+                "Check Response",
+                "Check that the response status is what you expect (e.g. 200 OK)",
                 "✓",
                 "palette-item-assert"
         );
 
         // Category 3: Data
-        Label catData = new Label("DATA EXTRACTION");
+        Label catData = new Label("REMEMBER");
         catData.getStyleClass().add("palette-category-label");
 
         HBox blockExtract = createPaletteItem(
                 BlockType.EXTRACT_JSON,
-                "Extract JSON Value",
-                "Extract values like token or userId into variables",
+                "Grab Value",
+                "Grab a value like userId from the response and remember it",
                 "{ }",
                 "palette-item-extract"
         );
@@ -120,7 +120,7 @@ public class BlockPalette extends VBox {
 
         card.getChildren().addAll(icon, textGroup);
 
-        Tooltip.install(card, new Tooltip(desc + "\n(Drag onto canvas or double-click to add)"));
+        Tooltip.install(card, new Tooltip(desc + "\n(Click to add, or drag onto the canvas)"));
 
         // Setup Drag & Drop
         card.setOnDragDetected(event -> {
@@ -131,10 +131,10 @@ public class BlockPalette extends VBox {
             event.consume();
         });
 
-        // Double click shortcut
+        // Single click adds a block (a drag does not count as a click)
         card.setOnMouseClicked(event -> {
-            if (event.getClickCount() == 2 && onBlockDoubleClicked != null) {
-                onBlockDoubleClicked.accept(type);
+            if (event.isStillSincePress() && onBlockClicked != null) {
+                onBlockClicked.accept(type);
                 event.consume();
             }
         });
@@ -142,7 +142,7 @@ public class BlockPalette extends VBox {
         return card;
     }
 
-    public void setOnBlockDoubleClicked(Consumer<BlockType> onBlockDoubleClicked) {
-        this.onBlockDoubleClicked = onBlockDoubleClicked;
+    public void setOnBlockClicked(Consumer<BlockType> onBlockClicked) {
+        this.onBlockClicked = onBlockClicked;
     }
 }

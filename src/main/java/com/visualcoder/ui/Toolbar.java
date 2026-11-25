@@ -5,6 +5,7 @@ import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.Separator;
+import javafx.scene.control.TextField;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -31,6 +32,9 @@ public class Toolbar extends HBox {
     private final ComboBox<String> cmbEngineMode;
     private final Button btnLocalApi;
     private final Label lblApiStatus;
+    private final TextField txtBaseUrl;
+
+    public static final String DEFAULT_BASE_URL = com.visualcoder.engine.UrlResolver.DEFAULT_BASE_URL;
 
     /** Engine mode labels shown in the toolbar selector. */
     public static final String ENGINE_REAL = "Real Engine (HTTP)";
@@ -64,7 +68,7 @@ public class Toolbar extends HBox {
 
         btnSample = new Button("Load Sample");
         btnSample.getStyleClass().add("tool-btn");
-        btnSample.setTooltip(new Tooltip("Load 5-step standard demo workflow"));
+        btnSample.setTooltip(new Tooltip("Load the 5-step demo workflow"));
 
         btnSave = new Button("Save");
         btnSave.getStyleClass().add("tool-btn");
@@ -118,6 +122,14 @@ public class Toolbar extends HBox {
         btnLocalApi.getStyleClass().add("tool-btn");
         btnLocalApi.setTooltip(new Tooltip("Start/stop the bundled local test API on http://localhost:8080"));
 
+        txtBaseUrl = new TextField(DEFAULT_BASE_URL);
+        txtBaseUrl.setPrefWidth(230);
+        txtBaseUrl.setPromptText(DEFAULT_BASE_URL);
+        txtBaseUrl.setTooltip(new Tooltip(
+                "Web addresses that start with / (like /login) are added to the end of this Base URL."));
+        Label lblBaseUrl = new Label("Base URL");
+        lblBaseUrl.getStyleClass().add("field-label");
+
         lblApiStatus = new Label("API: stopped");
         lblApiStatus.getStyleClass().add("app-badge");
 
@@ -146,6 +158,9 @@ public class Toolbar extends HBox {
                 btnClear,
                 createSeparator(),
                 zoomGroup,
+                createSeparator(),
+                lblBaseUrl,
+                txtBaseUrl,
                 createSeparator(),
                 cmbEngineMode,
                 btnRun,
@@ -211,6 +226,7 @@ public class Toolbar extends HBox {
         btnLoad.setDisable(running);
         btnClear.setDisable(running);
         cmbEngineMode.setDisable(running);
+        txtBaseUrl.setDisable(running);
         if (running) {
             setStatus("Running Workflow...", "running");
         }
@@ -231,5 +247,6 @@ public class Toolbar extends HBox {
     public Button getBtnRun() { return btnRun; }
     public Button getBtnStop() { return btnStop; }
     public Button getBtnLocalApi() { return btnLocalApi; }
+    public String getBaseUrl() { return txtBaseUrl.getText() == null ? "" : txtBaseUrl.getText().trim(); }
     public ComboBox<String> getCmbEngineMode() { return cmbEngineMode; }
 }

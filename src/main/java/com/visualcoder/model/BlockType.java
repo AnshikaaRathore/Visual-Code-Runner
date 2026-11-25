@@ -5,9 +5,9 @@ package com.visualcoder.model;
  * Shared contract between Frontend and Backend.
  */
 public enum BlockType {
-    REQUEST("HTTP Request", "Configure and send an HTTP request"),
-    ASSERT_STATUS("Assert Status Code", "Validate response HTTP status code"),
-    EXTRACT_JSON("Extract JSON Value", "Extract a value from JSON response using path");
+    REQUEST("Send Request", "Send a request to a web address"),
+    ASSERT_STATUS("Check Response", "Check that the response status is what you expect"),
+    EXTRACT_JSON("Grab Value", "Grab a value from the response and remember it");
 
     private final String displayName;
     private final String description;

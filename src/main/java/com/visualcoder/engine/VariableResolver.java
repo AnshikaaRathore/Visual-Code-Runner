@@ -48,7 +48,7 @@ public final class VariableResolver {
         List<String> missing = new ArrayList<>(findMissing(input, variables));
         if (!missing.isEmpty()) {
             throw new WorkflowException("Undefined variable(s) " + String.join(", ", missing)
-                    + " used in the " + fieldName + ". Add an Extract JSON Value block that stores "
+                    + " used in the " + fieldName + ". Add a Grab Value block that stores "
                     + (missing.size() == 1 ? "this variable" : "these variables") + " before this request."
                     + (variables.isEmpty() ? " No variables are currently defined."
                     : " Currently defined: " + String.join(", ", variables.keySet()) + "."));

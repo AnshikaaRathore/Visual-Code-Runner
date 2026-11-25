@@ -138,7 +138,7 @@ class WorkflowValidatorTest {
         wf.addNode(noUrl);
 
         List<ValidationError> errors = WorkflowValidator.validate(wf);
-        assertTrue(errors.stream().anyMatch(e -> e.message().contains("URL is empty")), errors.toString());
+        assertTrue(errors.stream().anyMatch(e -> e.message().contains("web address is empty")), errors.toString());
 
         Workflow wf2 = new Workflow();
         WorkflowNode badMethod = request("Bad method", "http://localhost:8080/x");
@@ -150,7 +150,7 @@ class WorkflowValidatorTest {
         Workflow wf3 = new Workflow();
         wf3.addNode(assertStatus("Bad status", "two hundred"));
         assertTrue(WorkflowValidator.validate(wf3).stream()
-                .anyMatch(e -> e.message().contains("must be a number")), WorkflowValidator.validate(wf3).toString());
+                .anyMatch(e -> e.message().contains("should be a number")), WorkflowValidator.validate(wf3).toString());
 
         Workflow wf4 = new Workflow();
         WorkflowNode extract = new WorkflowNode(BlockType.EXTRACT_JSON, 0, 0);
@@ -159,8 +159,8 @@ class WorkflowValidatorTest {
         extract.setConfigValue("variableName", "");
         wf4.addNode(extract);
         List<ValidationError> errors4 = WorkflowValidator.validate(wf4);
-        assertTrue(errors4.stream().anyMatch(e -> e.message().contains("extraction path")), errors4.toString());
-        assertTrue(errors4.stream().anyMatch(e -> e.message().contains("variable name")), errors4.toString());
+        assertTrue(errors4.stream().anyMatch(e -> e.message().contains("field to grab")), errors4.toString());
+        assertTrue(errors4.stream().anyMatch(e -> e.message().contains("name to remember")), errors4.toString());
     }
 
     @Test
@@ -194,7 +194,7 @@ class WorkflowValidatorTest {
         for (String bad : new String[]{"99999999999", "abc", "99", "600", "99999999999999999999999"}) {
             List<ValidationError> errors = errorsFor(request("Req", "http://x"), assertStatus("Check", bad));
             assertTrue(errors.stream().anyMatch(
-                    e -> e.message().contains("Expected status must be a number between 100 and 599")),
+                    e -> e.message().contains("Status should be a number between 100 and 599")),
                     "No clear error for " + bad + ": " + errors);
         }
         assertTrue(errorsFor(request("Req", "http://x"), assertStatus("Check", "200")).isEmpty());
@@ -272,7 +272,7 @@ class WorkflowValidatorTest {
         List<ValidationError> errors = errorsFor(head, tail);
 
         assertTrue(errors.stream().anyMatch(e -> e.message().startsWith(
-                "Assert Status 'Check login' is not connected to any Request")), errors.toString());
+                "Check Response 'Check login' is not connected to any Request")), errors.toString());
         assertTrue(errors.stream().anyMatch(e -> e.nodeIds().contains(tail.getId())));
     }
 
@@ -288,7 +288,7 @@ class WorkflowValidatorTest {
         List<ValidationError> errors = WorkflowValidator.validate(wf);
 
         assertEquals(1, errors.size(), errors.toString());
-        assertEquals("Extract '3. Extract User ID' has no incoming wire. Connect it after a previous step.",
+        assertEquals("Grab Value '3. Grab User ID' has no incoming wire. Connect it after a previous step.",
                 errors.get(0).message());
         assertEquals(List.of(extract.getId()), errors.get(0).nodeIds());
     }

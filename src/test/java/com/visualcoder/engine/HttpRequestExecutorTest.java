@@ -83,7 +83,7 @@ class HttpRequestExecutorTest {
 
         assertTrue(assertThrows(WorkflowException.class,
                 () -> EXECUTOR.execute("GET", "/api/users/101", "", "", null))
-                .getMessage().contains("not absolute"));
+                .getMessage().contains("not a full web address"));
 
         assertTrue(assertThrows(WorkflowException.class,
                 () -> EXECUTOR.execute("GET", "ftp://example.com/file", "", "", null))
@@ -91,7 +91,7 @@ class HttpRequestExecutorTest {
 
         assertTrue(assertThrows(WorkflowException.class,
                 () -> EXECUTOR.execute("GET", "", "", "", null))
-                .getMessage().contains("URL is empty"));
+                .getMessage().contains("web address is empty"));
     }
 
     @Test

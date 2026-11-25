@@ -264,7 +264,7 @@ public final class WorkflowValidator {
             case REQUEST -> {
                 String url = node.getConfigValue("url", "").trim();
                 if (url.isEmpty()) {
-                    add(errors, name + ": the request URL is empty.", id);
+                    add(errors, name + ": the web address is empty.", id);
                 }
                 String method = node.getConfigValue("method", "").trim().toUpperCase(Locale.ROOT);
                 if (method.isEmpty()) {
@@ -282,18 +282,18 @@ public final class WorkflowValidator {
             case ASSERT_STATUS -> {
                 String expected = node.getConfigValue("expectedStatus", "").trim();
                 if (expected.isEmpty()) {
-                    add(errors, name + ": no expected HTTP status code configured.", id);
+                    add(errors, name + ": no expected status is set.", id);
                 } else if (!isValidStatusCode(expected)) {
-                    add(errors, name + ": Expected status must be a number between 100 and 599, got "
+                    add(errors, name + ": Status should be a number between 100 and 599, got "
                             + expected + ".", id);
                 }
             }
             case EXTRACT_JSON -> {
                 if (node.getConfigValue("jsonPath", "").trim().isEmpty()) {
-                    add(errors, name + ": no JSON extraction path configured.", id);
+                    add(errors, name + ": no field to grab is set.", id);
                 }
                 if (node.getConfigValue("variableName", "").trim().isEmpty()) {
-                    add(errors, name + ": no destination variable name configured.", id);
+                    add(errors, name + ": no name to remember the value as is set.", id);
                 }
             }
             default -> add(errors, name + ": unsupported block type " + type + ".", id);
@@ -496,9 +496,9 @@ public final class WorkflowValidator {
             return fallbackId != null ? fallbackId : "(unknown block)";
         }
         String kind = switch (node.getType() == null ? BlockType.REQUEST : node.getType()) {
-            case REQUEST -> "Request";
-            case ASSERT_STATUS -> "Assert Status";
-            case EXTRACT_JSON -> "Extract";
+            case REQUEST -> "Send Request";
+            case ASSERT_STATUS -> "Check Response";
+            case EXTRACT_JSON -> "Grab Value";
         };
         return kind + " '" + node.getName() + "'";
     }

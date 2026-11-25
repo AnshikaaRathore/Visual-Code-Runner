@@ -63,7 +63,7 @@ public class WorkflowTest {
         String json = WorkflowFactory.toJson(sample);
         assertNotNull(json);
         assertTrue(json.contains("POST"));
-        assertTrue(json.contains("/api/login"));
+        assertTrue(json.contains("/login"));
 
         Workflow deserialized = WorkflowFactory.fromJson(json);
         assertNotNull(deserialized);

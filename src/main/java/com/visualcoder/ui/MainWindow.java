@@ -142,8 +142,8 @@ public class MainWindow extends BorderPane {
             }
         });
 
-        // Palette double click spawn
-        blockPalette.setOnBlockDoubleClicked(type -> {
+        // Palette click spawn
+        blockPalette.setOnBlockClicked(type -> {
             double spawnX = 200 + Math.random() * 200;
             double spawnY = 150 + Math.random() * 150;
             nodeCanvas.addNode(type, spawnX, spawnY);
@@ -267,6 +267,7 @@ public class MainWindow extends BorderPane {
 
         boolean useMock = toolbar.isMockEngineSelected();
         final WorkflowEngine engine = useMock ? mockEngine : realEngine;
+        engine.setBaseUrl(toolbar.getBaseUrl());
 
         // Pre-flight validation on the FX thread so the user gets an immediate, readable
         // message instead of a failed execution. Applies to both engines: nothing invalid ever runs.
@@ -291,7 +292,7 @@ public class MainWindow extends BorderPane {
             }
 
             // Convenience: the demo workflow targets the bundled local API, so start it on demand.
-            if (!useMock && workflowTargetsLocalApi(wf) && !localApiServer.isRunning()) {
+            if (!useMock && workflowTargetsLocalApi(wf, toolbar.getBaseUrl()) && !localApiServer.isRunning()) {
                 startLocalApi();
             }
         }
@@ -428,13 +429,18 @@ public class MainWindow extends BorderPane {
     }
 
     /** True when any REQUEST block in the workflow points at the local test API port. */
-    private boolean workflowTargetsLocalApi(Workflow workflow) {
-        String hostPort = "localhost:" + localApiServer.getPort();
-        String loopbackPort = "127.0.0.1:" + localApiServer.getPort();
+    static boolean workflowTargetsLocalApi(Workflow workflow, String baseUrl, int port) {
+        String hostPort = "localhost:" + port;
+        String loopbackPort = "127.0.0.1:" + port;
         return workflow.getNodes().stream()
                 .filter(n -> n.getType() == BlockType.REQUEST)
-                .map(n -> n.getConfigValue("url", ""))
+                .map(n -> n.getConfigValue("url", "").trim())
+                .map(url -> url.startsWith("/") ? (baseUrl == null ? "" : baseUrl.trim()) + url : url)
                 .anyMatch(url -> url.contains(hostPort) || url.contains(loopbackPort));
+    }
+
+    private boolean workflowTargetsLocalApi(Workflow workflow, String baseUrl) {
+        return workflowTargetsLocalApi(workflow, baseUrl, localApiServer.getPort());
     }
 
     private void showAlert(String title, String message) {

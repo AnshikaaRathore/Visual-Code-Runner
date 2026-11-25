@@ -23,44 +23,44 @@ public class WorkflowFactory {
 
     /**
      * Creates the standard College Project Demo Workflow specified in Section 9:
-     * 1. POST /api/login
+     * 1. POST /login
      * 2. Assert status code = 200
      * 3. Extract userId from JSON response
-     * 4. GET /api/orders/{userId}
+     * 4. GET /orders/{userId}
      * 5. Assert status code = 200
      */
     public static Workflow createSampleWorkflow() {
         Workflow workflow = new Workflow();
 
-        // 1. POST /api/login
+        // 1. POST /login
         WorkflowNode loginNode = new WorkflowNode(BlockType.REQUEST, 60, 160);
         loginNode.setConfigValue("name", "1. User Login");
         loginNode.setConfigValue("method", "POST");
-        loginNode.setConfigValue("url", "http://localhost:8080/api/login");
+        loginNode.setConfigValue("url", "/login");
         loginNode.setConfigValue("headers", "Content-Type: application/json\nAccept: application/json");
         loginNode.setConfigValue("body", "{\n  \"username\": \"testuser\",\n  \"password\": \"password123\"\n}");
         workflow.addNode(loginNode);
 
         // 2. Assert status = 200
         WorkflowNode assertLoginNode = new WorkflowNode(BlockType.ASSERT_STATUS, 360, 160);
-        assertLoginNode.setConfigValue("name", "2. Assert Login OK");
+        assertLoginNode.setConfigValue("name", "2. Check Login OK");
         assertLoginNode.setConfigValue("expectedStatus", "200");
-        assertLoginNode.setConfigValue("description", "Validate HTTP status is 200 OK");
+        assertLoginNode.setConfigValue("description", "Status should be 200 (OK)");
         workflow.addNode(assertLoginNode);
 
         // 3. Extract userId from response
         WorkflowNode extractNode = new WorkflowNode(BlockType.EXTRACT_JSON, 660, 160);
-        extractNode.setConfigValue("name", "3. Extract User ID");
-        extractNode.setConfigValue("jsonPath", "$.userId");
+        extractNode.setConfigValue("name", "3. Grab User ID");
+        extractNode.setConfigValue("jsonPath", "userId");
         extractNode.setConfigValue("variableName", "userId");
-        extractNode.setConfigValue("description", "Extract userId from login JSON response");
+        extractNode.setConfigValue("description", "Grab the user id from the login response");
         workflow.addNode(extractNode);
 
-        // 4. GET /api/orders/{userId}
+        // 4. GET /orders/{userId}
         WorkflowNode ordersNode = new WorkflowNode(BlockType.REQUEST, 960, 160);
         ordersNode.setConfigValue("name", "4. Get Orders");
         ordersNode.setConfigValue("method", "GET");
-        ordersNode.setConfigValue("url", "http://localhost:8080/api/orders/{userId}");
+        ordersNode.setConfigValue("url", "/orders/{userId}");
         // Only Accept is sent: the 5-step demo extracts userId, not a token, and the engine
         // refuses to send a request that still contains an unresolved {{token}} placeholder.
         ordersNode.setConfigValue("headers", "Accept: application/json");
@@ -69,9 +69,9 @@ public class WorkflowFactory {
 
         // 5. Assert status = 200
         WorkflowNode assertOrdersNode = new WorkflowNode(BlockType.ASSERT_STATUS, 1260, 160);
-        assertOrdersNode.setConfigValue("name", "5. Assert Orders OK");
+        assertOrdersNode.setConfigValue("name", "5. Check Orders OK");
         assertOrdersNode.setConfigValue("expectedStatus", "200");
-        assertOrdersNode.setConfigValue("description", "Validate HTTP status is 200 OK");
+        assertOrdersNode.setConfigValue("description", "Status should be 200 (OK)");
         workflow.addNode(assertOrdersNode);
 
         // Connect nodes sequentially
@@ -90,22 +90,22 @@ public class WorkflowFactory {
         WorkflowNode node = new WorkflowNode(type, x, y);
         switch (type) {
             case REQUEST -> {
-                node.setConfigValue("name", "HTTP Request");
+                node.setConfigValue("name", "Send Request");
                 node.setConfigValue("method", "GET");
-                node.setConfigValue("url", "http://localhost:8080/api/users/101");
+                node.setConfigValue("url", "/users/101");
                 node.setConfigValue("headers", "Accept: application/json");
                 node.setConfigValue("body", "");
             }
             case ASSERT_STATUS -> {
-                node.setConfigValue("name", "Assert Status");
+                node.setConfigValue("name", "Check Response");
                 node.setConfigValue("expectedStatus", "200");
-                node.setConfigValue("description", "Validate HTTP status is 200 OK");
+                node.setConfigValue("description", "Status should be 200 (OK)");
             }
             case EXTRACT_JSON -> {
-                node.setConfigValue("name", "Extract JSON");
-                node.setConfigValue("jsonPath", "$.userId");
+                node.setConfigValue("name", "Grab Value");
+                node.setConfigValue("jsonPath", "userId");
                 node.setConfigValue("variableName", "userId");
-                node.setConfigValue("description", "Extract field from JSON");
+                node.setConfigValue("description", "Grab a field from the response");
             }
         }
         return node;

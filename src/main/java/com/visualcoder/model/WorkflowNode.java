@@ -49,19 +49,19 @@ public class WorkflowNode {
         if (this.type == null) return;
         switch (this.type) {
             case REQUEST -> {
-                config.putIfAbsent("name", "HTTP Request");
+                config.putIfAbsent("name", "Send Request");
                 config.putIfAbsent("method", "GET");
-                config.putIfAbsent("url", "http://localhost:8080/api/users/101");
+                config.putIfAbsent("url", "/users/101");
                 config.putIfAbsent("headers", "Content-Type: application/json");
                 config.putIfAbsent("body", "");
             }
             case ASSERT_STATUS -> {
-                config.putIfAbsent("name", "Assert Status");
+                config.putIfAbsent("name", "Check Response");
                 config.putIfAbsent("expectedStatus", "200");
                 config.putIfAbsent("description", "Validate HTTP status is 200 OK");
             }
             case EXTRACT_JSON -> {
-                config.putIfAbsent("name", "Extract JSON");
+                config.putIfAbsent("name", "Grab Value");
                 config.putIfAbsent("jsonPath", "$.userId");
                 config.putIfAbsent("variableName", "userId");
                 config.putIfAbsent("description", "Extract field from JSON response");

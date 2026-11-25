@@ -14,6 +14,10 @@ import java.util.function.Consumer;
  */
 public interface WorkflowEngine {
 
+    /** Base URL prepended to request addresses that start with "/". Default: ignored. */
+    default void setBaseUrl(String baseUrl) {
+    }
+
     /**
      * Executes the provided workflow synchronously or sequentially.
      *

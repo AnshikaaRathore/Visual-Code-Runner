@@ -79,7 +79,7 @@ public class HttpRequestExecutor {
 
         String trimmedUrl = url == null ? "" : url.trim();
         if (trimmedUrl.isEmpty()) {
-            throw new WorkflowException("Request URL is empty. Set a URL on the HTTP Request block.");
+            throw new WorkflowException("The web address is empty. Set one on the Send Request block.");
         }
 
         URI uri = parseUri(trimmedUrl);
@@ -159,7 +159,7 @@ public class HttpRequestExecutor {
         }
         if (!uri.isAbsolute() || uri.getScheme() == null) {
             throw new WorkflowException("URL " + url
-                    + " is not absolute. Include the scheme, for example http://localhost:8080/api/login");
+                    + " is not a full web address. Start it with http:// or https://, or begin it with \"/\" to use the Base URL.");
         }
         String scheme = uri.getScheme().toLowerCase(Locale.ROOT);
         if (!scheme.equals("http") && !scheme.equals("https")) {

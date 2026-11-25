@@ -112,4 +112,13 @@ class JsonPathExtractorTest {
         assertTrue(orders instanceof String);
         assertTrue(((String) orders).startsWith("["));
     }
+
+    @org.junit.jupiter.api.Test
+    void plainFieldNameWorksLikeDollarPath() throws Exception {
+        String json = "{\"userId\": 101, \"user\": {\"id\": 7}}";
+        org.junit.jupiter.api.Assertions.assertEquals(
+                JsonPathExtractor.extract(json, "$.userId"), JsonPathExtractor.extract(json, "userId"));
+        org.junit.jupiter.api.Assertions.assertEquals(
+                JsonPathExtractor.extract(json, "$.user.id"), JsonPathExtractor.extract(json, "user.id"));
+    }
 }

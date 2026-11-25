@@ -60,10 +60,10 @@ public class InspectorPanel extends VBox {
         VBox headerBox = new VBox(2);
         headerBox.getStyleClass().add("panel-header");
 
-        lblPanelTitle = new Label("NODE INSPECTOR");
+        lblPanelTitle = new Label("SETTINGS");
         lblPanelTitle.getStyleClass().add("panel-header-title");
 
-        lblPanelSubtitle = new Label("Select a node on the canvas to configure");
+        lblPanelSubtitle = new Label("Click a block on the canvas to change its settings");
         lblPanelSubtitle.getStyleClass().add("panel-header-subtitle");
 
         headerBox.getChildren().addAll(lblPanelTitle, lblPanelSubtitle);
@@ -169,15 +169,15 @@ public class InspectorPanel extends VBox {
 
         updatingFields = true;
 
-        lblPanelTitle.setText("CONFIG: " + node.getType().getDisplayName().toUpperCase());
-        lblPanelSubtitle.setText("Node ID: " + node.getId().substring(0, Math.min(8, node.getId().length())) + "...");
+        lblPanelTitle.setText(node.getType().getDisplayName().toUpperCase());
+        lblPanelSubtitle.setText("Change the settings for this block");
 
         formContainer.getChildren().clear();
 
         // Common Name field
         txtName.setText(node.getName());
         formContainer.getChildren().addAll(
-                createLabel("NODE NAME"),
+                createLabel("BLOCK NAME"),
                 txtName
         );
 
@@ -194,28 +194,28 @@ public class InspectorPanel extends VBox {
         cmbMethod.setValue(node.getConfigValue("method", "GET").toUpperCase());
         cmbMethod.setMaxWidth(Double.MAX_VALUE);
 
-        txtUrl.setText(node.getConfigValue("url", "https://api.example.com"));
+        txtUrl.setText(node.getConfigValue("url", "/users/101"));
 
         txtHeaders.setText(node.getConfigValue("headers", ""));
         txtHeaders.setPrefRowCount(3);
-        txtHeaders.setPromptText("Header-Name: Value (one per line)");
+        txtHeaders.setPromptText("Name: Value (one per line)");
 
         txtBody.setText(node.getConfigValue("body", ""));
         txtBody.setPrefRowCount(5);
         txtBody.setPromptText("{\n  \"key\": \"value\"\n}");
 
-        Label urlHint = new Label("Supports {variableName} placeholder interpolation");
+        Label urlHint = new Label("Start with / to use the Base URL (e.g. /login). Use {name} to insert a grabbed value.");
         urlHint.setStyle("-fx-font-size: 10px; -fx-text-fill: #737D8F;");
 
         formContainer.getChildren().addAll(
-                createLabel("HTTP METHOD"),
+                createLabel("ACTION"),
                 cmbMethod,
-                createLabel("REQUEST URL"),
+                createLabel("WEB ADDRESS"),
                 txtUrl,
                 urlHint,
-                createLabel("HTTP HEADERS"),
+                createLabel("EXTRA INFO SENT (HEADERS)"),
                 txtHeaders,
-                createLabel("REQUEST BODY (JSON / TEXT)"),
+                createLabel("DATA TO SEND (OPTIONAL)"),
                 txtBody
         );
     }
@@ -224,16 +224,16 @@ public class InspectorPanel extends VBox {
         txtExpectedStatus.setText(node.getConfigValue("expectedStatus", "200"));
         txtExpectedStatus.setPromptText("e.g. 200");
 
-        txtAssertDescription.setText(node.getConfigValue("description", "Validate HTTP status code"));
+        txtAssertDescription.setText(node.getConfigValue("description", "Check the status"));
 
-        Label assertHint = new Label("Compares the HTTP status of the prior request against expected value.");
+        Label assertHint = new Label("Checks the response from the previous Send Request. 200 means everything worked.");
         assertHint.setStyle("-fx-font-size: 11px; -fx-text-fill: #929BAA;");
         assertHint.setWrapText(true);
 
         formContainer.getChildren().addAll(
-                createLabel("EXPECTED STATUS CODE"),
+                createLabel("STATUS SHOULD BE"),
                 txtExpectedStatus,
-                createLabel("ASSERTION DESCRIPTION"),
+                createLabel("NOTE (OPTIONAL)"),
                 txtAssertDescription,
                 assertHint
         );
@@ -241,23 +241,23 @@ public class InspectorPanel extends VBox {
 
     private void buildExtractForm(WorkflowNode node) {
         txtJsonPath.setText(node.getConfigValue("jsonPath", "userId"));
-        txtJsonPath.setPromptText("e.g. token, userId, orders[0].id");
+        txtJsonPath.setPromptText("e.g. userId");
 
         txtVariableName.setText(node.getConfigValue("variableName", "userId"));
-        txtVariableName.setPromptText("e.g. auth_token, userId");
+        txtVariableName.setPromptText("e.g. userId");
 
-        txtExtractDescription.setText(node.getConfigValue("description", "Extract field from JSON response"));
+        txtExtractDescription.setText(node.getConfigValue("description", "Grab a field from the response"));
 
-        Label extractHint = new Label("Extracts value from the preceding JSON response and assigns it into the execution context variables.");
+        Label extractHint = new Label("Field to grab, e.g. userId (or user.id for a field inside another). Later blocks can use it by writing {name} in a web address.");
         extractHint.setStyle("-fx-font-size: 11px; -fx-text-fill: #929BAA;");
         extractHint.setWrapText(true);
 
         formContainer.getChildren().addAll(
-                createLabel("JSONPATH / FIELD PATH"),
+                createLabel("FIELD TO GRAB"),
                 txtJsonPath,
-                createLabel("STORE INTO VARIABLE NAME"),
+                createLabel("REMEMBER IT AS"),
                 txtVariableName,
-                createLabel("DESCRIPTION"),
+                createLabel("NOTE (OPTIONAL)"),
                 txtExtractDescription,
                 extractHint
         );
@@ -265,8 +265,8 @@ public class InspectorPanel extends VBox {
 
     private void showEmptyState() {
         this.currentNode = null;
-        lblPanelTitle.setText("NODE INSPECTOR");
-        lblPanelSubtitle.setText("No node currently selected");
+        lblPanelTitle.setText("SETTINGS");
+        lblPanelSubtitle.setText("No block selected");
 
         formContainer.getChildren().clear();
 
@@ -277,10 +277,10 @@ public class InspectorPanel extends VBox {
         Label emptyIcon = new Label("🔍");
         emptyIcon.setStyle("-fx-font-size: 28px;");
 
-        Label emptyTitle = new Label("No Node Selected");
+        Label emptyTitle = new Label("No Block Selected");
         emptyTitle.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #929BAA;");
 
-        Label emptyDesc = new Label("Click any node on the canvas to inspect its configuration or edit parameters.");
+        Label emptyDesc = new Label("Click any block on the canvas to change its settings.");
         emptyDesc.setStyle("-fx-font-size: 11px; -fx-text-fill: #737D8F; -fx-text-alignment: center;");
         emptyDesc.setWrapText(true);
 

@@ -44,10 +44,10 @@ public final class JsonPathExtractor {
     public static Object extract(String json, String path) throws WorkflowException {
         if (json == null || json.isBlank()) {
             throw new WorkflowException("Cannot extract " + path
-                    + ": there is no response body available from a preceding HTTP Request block.");
+                    + ": there is no response body available from a preceding Send Request block.");
         }
         if (path == null || path.isBlank()) {
-            throw new WorkflowException("JSON extraction path is empty. Set a path such as $.userId on the block.");
+            throw new WorkflowException("JSON extraction path is empty. Set a field name such as userId on the block.");
         }
 
         JsonNode root;

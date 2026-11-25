@@ -33,6 +33,20 @@ public class MockWorkflowEngine implements WorkflowEngine {
 
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
     private final long stepDelayMs;
+    private volatile String baseUrl = UrlResolver.DEFAULT_BASE_URL;
+
+    @Override
+    public void setBaseUrl(String baseUrl) {
+        this.baseUrl = baseUrl == null ? "" : baseUrl;
+    }
+
+    private String joinUrl(String url) {
+        try {
+            return UrlResolver.join(baseUrl, url);
+        } catch (com.visualcoder.exception.WorkflowException ex) {
+            return url;
+        }
+    }
 
     public MockWorkflowEngine() {
         this(250); // Small realistic delay for UI animation and responsiveness
@@ -144,7 +158,7 @@ public class MockWorkflowEngine implements WorkflowEngine {
             case REQUEST -> {
                 String rawUrl = node.getConfigValue("url", "https://api.example.com");
                 String method = node.getConfigValue("method", "GET").toUpperCase();
-                String resolvedUrl = context.resolvePlaceholders(rawUrl);
+                String resolvedUrl = joinUrl(context.resolvePlaceholders(rawUrl));
                 String headers = context.resolvePlaceholders(node.getConfigValue("headers", ""));
                 String rawBody = node.getConfigValue("body", "");
                 String resolvedBody = context.resolvePlaceholders(rawBody);
@@ -231,8 +245,8 @@ public class MockWorkflowEngine implements WorkflowEngine {
                 boolean matched = (actualStatus == expectedStatus);
 
                 String msg = matched ?
-                        String.format("[MOCK EXECUTION] Assert Status Passed: Expected %d, Actual was %d", expectedStatus, actualStatus) :
-                        String.format("[MOCK EXECUTION] Assert Status Failed: Expected %d, but got %d", expectedStatus, actualStatus);
+                        String.format("[MOCK EXECUTION] Check Response Passed: Expected %d, Actual was %d", expectedStatus, actualStatus) :
+                        String.format("[MOCK EXECUTION] Check Response Failed: Expected %d, but got %d", expectedStatus, actualStatus);
 
                 return ExecutionSnapshot.builder()
                         .stepNumber(stepNumber)
@@ -270,7 +284,7 @@ public class MockWorkflowEngine implements WorkflowEngine {
                             .status("FAILED")
                             .message(String.format("[MOCK EXECUTION] Extract failed: path '%s' was not found in the response", path))
                             .error("JSON path '" + path + "' not found in response")
-                            .requestInfo(String.format("Extract JSON path '%s' into variable '%s'", path, varName))
+                            .requestInfo(String.format("Grab '%s' and remember it as '%s'", path, varName))
                             .responseBody(lastResponseBody != null ? lastResponseBody : "")
                             .variables(context.getVariables())
                             .timestamp(System.currentTimeMillis())
@@ -288,7 +302,7 @@ public class MockWorkflowEngine implements WorkflowEngine {
                         .blockType(BlockType.EXTRACT_JSON)
                         .status("SUCCESS")
                         .message(msg)
-                        .requestInfo(String.format("Extract JSON path '%s' into variable '%s'", path, varName))
+                        .requestInfo(String.format("Grab '%s' and remember it as '%s'", path, varName))
                         .responseBody(lastResponseBody != null ? lastResponseBody : "")
                         .variables(context.getVariables())
                         .timestamp(System.currentTimeMillis())

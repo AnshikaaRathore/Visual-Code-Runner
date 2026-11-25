@@ -43,6 +43,7 @@ public class RealWorkflowEngine implements WorkflowEngine {
     private static final Duration DEFAULT_TIMEOUT = Duration.ofSeconds(15);
 
     private final HttpRequestExecutor httpExecutor;
+    private volatile String baseUrl = UrlResolver.DEFAULT_BASE_URL;
 
     public RealWorkflowEngine() {
         this(new HttpRequestExecutor());
@@ -50,6 +51,11 @@ public class RealWorkflowEngine implements WorkflowEngine {
 
     public RealWorkflowEngine(HttpRequestExecutor httpExecutor) {
         this.httpExecutor = httpExecutor != null ? httpExecutor : new HttpRequestExecutor();
+    }
+
+    @Override
+    public void setBaseUrl(String baseUrl) {
+        this.baseUrl = baseUrl == null ? "" : baseUrl;
     }
 
     @Override
@@ -144,7 +150,7 @@ public class RealWorkflowEngine implements WorkflowEngine {
         String rawBody = node.getConfigValue("body", "");
 
         // Variable substitution happens in the URL, the headers and the body.
-        String url = VariableResolver.resolveStrict(rawUrl, context, "request URL");
+        String url = UrlResolver.join(baseUrl, VariableResolver.resolveStrict(rawUrl, context, "request URL"));
         String headers = VariableResolver.resolveStrict(rawHeaders, context, "request headers");
         String body = VariableResolver.resolveStrict(rawBody, context, "request body");
 
@@ -203,12 +209,12 @@ public class RealWorkflowEngine implements WorkflowEngine {
         try {
             expected = Integer.parseInt(rawExpected);
         } catch (NumberFormatException ex) {
-            throw new WorkflowException("Expected status " + rawExpected + " is not a number.", ex);
+            throw new WorkflowException("Status should be a number, got " + rawExpected + ".", ex);
         }
 
         if (!context.hasHttpResponse()) {
-            throw new WorkflowException("Assert Status has no HTTP response to check. "
-                    + "Connect an HTTP Request block before this assertion.");
+            throw new WorkflowException("Check Response has nothing to check. "
+                    + "Connect a Send Request block before it.");
         }
 
         int actual = context.getLastHttpStatus();
@@ -254,21 +260,21 @@ public class RealWorkflowEngine implements WorkflowEngine {
         String variableName = node.getConfigValue("variableName", "").trim();
 
         if (path.isEmpty()) {
-            throw new WorkflowException("Extract JSON Value has no extraction path configured.");
+            throw new WorkflowException("Grab Value has no field to grab set.");
         }
         if (variableName.isEmpty()) {
-            throw new WorkflowException("Extract JSON Value has no destination variable name configured.");
+            throw new WorkflowException("Grab Value has no name to remember the value as.");
         }
         if (!context.hasHttpResponse()) {
-            throw new WorkflowException("Extract JSON Value has no response to read from. "
-                    + "Connect an HTTP Request block before this block.");
+            throw new WorkflowException("Grab Value has no response to read from. "
+                    + "Connect a Send Request block before it.");
         }
 
         // Throws with a descriptive message when the path is missing: never a silent null.
         Object value = JsonPathExtractor.extract(context.getLastResponseBody(), path);
         context.setVariable(variableName, value);
 
-        String message = String.format("Extracted %s = %s from %s and stored it in the execution context.",
+        String message = String.format("Grabbed %s = %s and remembered it as %s.",
                 path, value, variableName);
 
         String requestInfo = "Extraction path: " + path
